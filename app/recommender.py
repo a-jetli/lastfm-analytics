@@ -48,13 +48,15 @@ def build_user_vector(
 ) -> dict[str, float]:
     """sum a user's played artists into one taste vector, each scaled by
     log(1 + play_score) so a few obsessions don't drown the rest. artists with
-    no vector are skipped.
+    no vector are skipped. names match case-insensitively, since the tag corpus
+    and play history can choose different display spellings for the same artist.
 
     play_score is a raw count in tests and the recency-weighted score from
     get_user_plays in production. the log tempers heavy values either way."""
     taste: dict[str, float] = defaultdict(float)
+    vectors_by_name = {artist.lower(): vec for artist, vec in artist_vectors.items()}
     for artist, play_score in plays.items():
-        vec = artist_vectors.get(artist)
+        vec = vectors_by_name.get(artist.lower())
         if not vec:
             continue
         weight = math.log(1 + play_score)

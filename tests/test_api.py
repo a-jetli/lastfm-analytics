@@ -9,6 +9,9 @@ scheduler thread, both of which talk to Last.fm. real api calls here would be
 slow, flaky and rate-limited against a single shared key.
 """
 
+import csv
+import io
+
 import pytest
 
 # TestClient is backed by httpx, a test-only tool deliberately kept out of
@@ -44,6 +47,8 @@ ENDPOINTS = [
     "binges",
     "tag-shift",
     "recommendations",
+    "highlights",
+    "export.csv",
 ]
 
 
@@ -163,3 +168,93 @@ def test_artist_detail_requires_its_parameter(client):
 def test_unknown_artist_detail_is_not_an_error(client):
     r = client.get("/analytics/alice/artist", params={"name": "Nobody At All"})
     assert r.status_code in (200, 404)
+
+
+def test_highlights_over_http(client):
+    body = client.get("/analytics/ALICE/highlights", params={"days": 30}).json()
+    assert set(body) == {"tracks", "artists", "albums"}
+    assert body["artists"][0]["artist_name"] == "Radiohead"
+    assert body["artists"][0]["plays"] == 6
+    assert body["albums"][0]["album_name"] == "The Record"
+    assert client.get("/analytics/alice/highlights", params={"days": 0}).json() == body
+
+
+@pytest.mark.parametrize("days,expected", [(7, 1), (30, 2), (90, 3), (182, 4), (365, 5), (0, 6)])
+def test_scrobbles_exact_filters_and_selected_range(client, conn, alice, days, expected):
+    for age in [1, 20, 60, 120, 300, 400]:
+        conn.execute(
+            """INSERT INTO scrobbles (user_id, artist_name, track_name, album_name, listened_at)
+               VALUES (%s, 'Exact Artist', 'Exact Track', 'Exact Album',
+                       now() - make_interval(days => %s))""", (alice, age),
+        )
+    conn.execute(
+        """INSERT INTO scrobbles (user_id, artist_name, track_name, album_name, listened_at)
+           VALUES (%s, 'Other Artist', 'Exact Track', 'Exact Album', now()),
+                  (%s, 'Exact Artist Extra', 'Exact Track Extra', 'Exact Album Extra', now())""",
+        (alice, alice),
+    )
+    conn.commit()
+    for name in [None, "track", "album"]:
+        params = dict(artist="EXACT ARTIST", days=days, limit=1, offset=0)
+        if name:
+            params[name] = "Exact " + name.title()
+        response = client.get("/analytics/alice/scrobbles", params=params)
+        assert response.status_code == 200
+        body = response.json()
+        assert body["total"] == expected
+        assert len(body["rows"]) == 1
+        assert body["rows"][0]["artist_name"] == "Exact Artist"
+
+
+def test_csv_exports_all_plays_and_quotes_names(client, conn, alice, monkeypatch):
+    from app import sync_service
+
+    def unexpected_sync(*args, **kwargs):
+        pytest.fail("Exporting stored history must not start a sync")
+
+    monkeypatch.setattr(sync_service, "ensure_fresh", unexpected_sync)
+    with conn.cursor() as cur:
+        cur.execute(
+            """INSERT INTO scrobbles (user_id, artist_name, track_name, album_name, listened_at)
+               VALUES (%s, %s, %s, %s, now() - interval '2 years')""",
+            (alice, "Björk, guest", 'Title "one"\nPart two', "Álbum"),
+        )
+        # Beyond the history endpoint's 200-row cap, including repeat listens.
+        cur.execute(
+            """INSERT INTO scrobbles (user_id, artist_name, track_name, listened_at)
+               SELECT %s, 'Repeat Artist', 'Repeat Song',
+                      now() - make_interval(secs => n)
+               FROM generate_series(1, 205) AS n""", (alice,),
+        )
+        cur.execute("INSERT INTO users (lastfm_username) VALUES ('bob') RETURNING id")
+        other_id = cur.fetchone()[0]
+        cur.execute(
+            """INSERT INTO scrobbles (user_id, artist_name, track_name, listened_at)
+               VALUES (%s, 'Other user', 'Private to other history', now())""", (other_id,),
+        )
+    conn.commit()
+    response = client.get("/analytics/ALICE/export.csv", params={"search": "no match", "days": 30})
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/csv")
+    assert "attachment" in response.headers["content-disposition"]
+    assert "alice-scrobbles.csv" in response.headers["content-disposition"]
+    reader = csv.DictReader(io.StringIO(response.content.decode("utf-8-sig")))
+    assert reader.fieldnames == ["listened_at", "title", "artist", "album"]
+    rows = list(reader)
+    assert len(rows) == 218
+    assert rows[0]["title"] == 'Title "one"\nPart two'
+    assert rows[0]["artist"] == "Björk, guest"
+    assert rows[0]["album"] == "Álbum"
+    assert all(row["listened_at"].endswith("Z") for row in rows)
+    assert sum(row["title"] == "Repeat Song" for row in rows) == 205
+    assert all(row["artist"] != "Other user" for row in rows)
+    assert any(row["album"] == "" for row in rows)
+
+
+def test_empty_account_exports_header(client, conn):
+    conn.execute("INSERT INTO users (lastfm_username) VALUES ('empty')")
+    conn.commit()
+    response = client.get("/analytics/empty/export.csv")
+    assert list(csv.reader(io.StringIO(response.content.decode("utf-8-sig")))) == [
+        ["listened_at", "title", "artist", "album"]
+    ]

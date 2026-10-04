@@ -141,6 +141,49 @@ def _recent(days: int | None, col: str = "listened_at") -> tuple[str, list]:
         return "", []
     return f" AND {col} >= now() - make_interval(days => %s)", [days]
 
+
+def get_highlights(cur, user_id: int, days: int | None = None):
+    recent, params = _recent(days)
+    where = f"user_id = %s{recent}"
+    result = {}
+    for key, columns in (
+        ("tracks", ["artist_name", "track_name"]),
+        ("artists", ["artist_name"]),
+        ("albums", ["artist_name", "album_name"]),
+    ):
+        names = ", ".join(
+            f"mode() WITHIN GROUP (ORDER BY {col}) AS {col}" for col in columns
+        )
+        groups = ", ".join(f"lower({col})" for col in columns)
+        album_filter = (
+            " AND album_name IS NOT NULL AND trim(album_name) <> ''"
+            if key == "albums" else ""
+        )
+        cur.execute(
+            f"""SELECT {names}, COUNT(*) AS plays
+                FROM scrobbles WHERE {where}{album_filter}
+                GROUP BY {groups}
+                ORDER BY plays DESC, MAX(listened_at) DESC, {groups}
+                LIMIT 20""",
+            [user_id] + params,
+        )
+        result[key] = cur.fetchall()
+    return result
+
+
+def export_scrobbles(cur, user_id: int):
+    """Postgres writes the complete play history as CSV without loading it all."""
+    return cur.copy(
+        """COPY (
+            SELECT to_char(listened_at AT TIME ZONE 'UTC',
+                           'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS listened_at,
+                   track_name AS title, artist_name AS artist, album_name AS album
+            FROM scrobbles WHERE user_id = %s
+            ORDER BY listened_at, id
+        ) TO STDOUT WITH (FORMAT CSV, HEADER TRUE, ENCODING 'UTF8')""",
+        (user_id,),
+    )
+
 PART_NAMES = ["night", "morning", "afternoon", "evening"]
 
 
@@ -502,7 +545,9 @@ def parse_search(text: str | None) -> dict:
 
 
 def _scrobble_filters(user_id: int, search: str | None, start, end,
-                      tz: str = "UTC") -> tuple[list, list]:
+                      tz: str = "UTC", *, artist: str | None = None,
+                      track: str | None = None, album: str | None = None,
+                      days: int | None = None) -> tuple[list, list]:
     """shared where clause for the history table, as (conds, params).
 
     the page query and the count both call this, so "of 1,204" can never disagree
@@ -512,6 +557,16 @@ def _scrobble_filters(user_id: int, search: str | None, start, end,
     conds = ["user_id = %s"]
     params: list = [user_id]
     f = parse_search(search)
+
+    # Ranking clicks match whole names with the same casing rules as highlights.
+    for key, value in (("artist", artist), ("track", track), ("album", album)):
+        if value is not None:
+            conds.append(f"lower({_SEARCH_TEXT_FIELDS[key]}) = lower(%s)")
+            params.append(value)
+    recent, recent_params = _recent(days)
+    if recent:
+        conds.append(recent.removeprefix(" AND "))
+        params += recent_params
 
     for key, column in _SEARCH_TEXT_FIELDS.items():
         for value in f[key]:
@@ -564,7 +619,9 @@ def _scrobble_filters(user_id: int, search: str | None, start, end,
 
 def get_scrobbles(cur, user_id: int, search: str | None, limit: int, offset: int,
                   sort: str = "listened_at", direction: str = "desc",
-                  start=None, end=None, tz: str = "UTC"):
+                  start=None, end=None, tz: str = "UTC", *,
+                  artist: str | None = None, track: str | None = None,
+                  album: str | None = None, days: int | None = None):
     """a page of a user's scrobbles.
 
     `search` takes field terms plus bare text, see parse_search. `start`/`end`
@@ -574,7 +631,8 @@ def get_scrobbles(cur, user_id: int, search: str | None, limit: int, offset: int
     sort = sort if sort in _SCROBBLE_SORT_COLS else "listened_at"
     direction = "ASC" if str(direction).lower() == "asc" else "DESC"
     tiebreak = "" if sort == "listened_at" else ", listened_at DESC"
-    conds, params = _scrobble_filters(user_id, search, start, end, tz)
+    conds, params = _scrobble_filters(user_id, search, start, end, tz,
+                                     artist=artist, track=track, album=album, days=days)
     cur.execute(
         f"""
         SELECT artist_name, track_name, album_name, listened_at
@@ -589,10 +647,13 @@ def get_scrobbles(cur, user_id: int, search: str | None, limit: int, offset: int
 
 
 def count_scrobbles(cur, user_id: int, search: str | None, start=None, end=None,
-                    tz: str = "UTC") -> int:
+                    tz: str = "UTC", *, artist: str | None = None,
+                    track: str | None = None, album: str | None = None,
+                    days: int | None = None) -> int:
     """the total matching the same filters get_scrobbles pages through, so the
     table can say "1-50 of 1,204" rather than infer the end from a short page."""
-    conds, params = _scrobble_filters(user_id, search, start, end, tz)
+    conds, params = _scrobble_filters(user_id, search, start, end, tz,
+                                     artist=artist, track=track, album=album, days=days)
     cur.execute(
         f"SELECT COUNT(*) AS total FROM scrobbles WHERE {' AND '.join(conds)}", params
     )

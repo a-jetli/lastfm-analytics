@@ -6,9 +6,12 @@ all reads except /feedback, which is where a user tells the recommender it got
 one wrong. it lives here rather than with the sync writes because it belongs to
 the same resource as /recommendations."""
 
+from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import StreamingResponse
+from psycopg import IsolationLevel
 from psycopg.rows import dict_row
 
 from app import db, lastfm, sync_service
@@ -54,6 +57,38 @@ def _tz(name: str) -> str:
 
 
 # every endpoint: _prepare, then a fresh connection, then one query
+
+
+@router.get("/{username}/highlights")
+def highlights(username: str, days: int = 0):
+    user_id = _prepare(username)
+    with db.get_connection() as conn:
+        conn.isolation_level = IsolationLevel.REPEATABLE_READ
+        with conn.cursor(row_factory=dict_row) as cur:
+            return q.get_highlights(cur, user_id, _days(days))
+
+
+@router.get("/{username}/export.csv")
+def export_csv(username: str):
+    # Export committed history only; a download should not start a sync.
+    with db.get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        user = q.get_user(cur, username)
+        if user is None:
+            raise HTTPException(status_code=404, detail=f"{username} not joined yet")
+
+    def stream():
+        # A UTF-8 BOM lets Excel recognize non-English names on direct opening.
+        yield b"\xef\xbb\xbf"
+        with db.get_connection() as conn, conn.cursor() as cur:
+            with q.export_scrobbles(cur, user["id"]) as copy:
+                for chunk in copy:
+                    yield bytes(chunk)
+
+    filename = quote(username.strip().lower() + "-scrobbles.csv", safe="")
+    return StreamingResponse(
+        stream(), media_type="text/csv",
+        headers={"Content-Disposition": f"attachment; filename*=UTF-8''{filename}"},
+    )
 
 
 @router.get("/{username}/streaks")
@@ -235,7 +270,9 @@ def artist_detail(username: str, name: str):
 @router.get("/{username}/scrobbles")
 def scrobbles(username: str, search: str = "", limit: int = 50, offset: int = 0,
               sort: str = "listened_at", dir: str = "desc",
-              start: str = "", end: str = "", tz: str = "UTC"):
+              start: str = "", end: str = "", tz: str = "UTC",
+              artist: str | None = None, track: str | None = None,
+              album: str | None = None, days: int = 0):
     # browsable, sortable play history. ?search= takes field terms plus bare
     # text, ?start=&end= is the week drill-down, ?sort=&dir= are whitelisted
     # downstream. total counts every match, not this page, so Next disables exactly.
@@ -243,11 +280,12 @@ def scrobbles(username: str, search: str = "", limit: int = 50, offset: int = 0,
     limit = max(1, min(limit, 200))
     offset = max(0, offset)
     zone = _tz(tz)
+    exact = dict(artist=artist, track=track, album=album, days=_days(days))
     with db.get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
         rows = q.get_scrobbles(cur, user_id, search or None, limit, offset, sort, dir,
-                               start or None, end or None, zone)
+                               start or None, end or None, zone, **exact)
         total = q.count_scrobbles(cur, user_id, search or None, start or None,
-                                  end or None, zone)
+                                  end or None, zone, **exact)
     return {"total": total, "limit": limit, "offset": offset, "rows": rows}
 
 

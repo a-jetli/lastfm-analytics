@@ -77,6 +77,8 @@ Analytics endpoints, all under `/analytics/{user}`:
 /genre            your tracks in one genre
 /artist           one artist's plays, genres, top tracks
 /scrobbles        searchable, paged play history
+/highlights       top 20 most-played songs, artists and albums
+/export.csv       download all stored scrobbles as CSV
 /recommendations  artists to try, plus tracks, plus your seeds and blocks
 /feedback         POST/DELETE "more like this" or "not interested" on an artist
 /artists          artists you've played, for the "more like this" suggestions
@@ -86,6 +88,20 @@ Analytics endpoints, all under `/analytics/{user}`:
 `/loyalty`, `/tag-shift`, `/binges`, `/song-binges`, `/clock` and `/genre-clock`
 take `?days=` to limit the window (0 = all time). `/report` and `/hours` take
 `?period=week|month`. Anything that buckets by date takes `?tz=`.
+
+Most played on Trends uses the same 7d, 30d, 90d, 6mo, 1y and All range buttons
+as the other sections. `/highlights?days=` selects the same rolling windows.
+Each list shows five rows at a time and scrolls through up to 20 results.
+Click a name to open Scrobbles for that exact track, artist or album within the
+selected range. `/scrobbles` accepts exact `artist`, `track`, `album` filters and
+`days` for these clicks. Paging and sorting preserve the filters.
+Rankings combine capitalization variants of names and keep songs and albums
+from different artists separate. Albums with no recorded name are excluded.
+
+Download CSV on Scrobbles exports every stored play, including repeat listens,
+with `listened_at`, `title`, `artist` and `album`. It ignores search and date
+filters. Timestamps use UTC; missing albums are blank. The UTF-8 file opens in
+Excel and streams from PostgreSQL without loading the full history into memory.
 
 `/feedback?artist=X&verdict=seed|block` tunes the recommender by hand. A block
 drops the artist and keeps it out of later rebuilds; a seed makes the list bend

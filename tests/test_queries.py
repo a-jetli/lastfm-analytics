@@ -23,6 +23,106 @@ def cur(conn):
         yield c
 
 
+def test_highlights_groups_casing_and_keeps_different_artists_separate(conn, cur, alice):
+    conn.execute(
+        """INSERT INTO scrobbles (user_id, artist_name, track_name, album_name, listened_at)
+           VALUES (%s, 'RADIOHEAD', 'CREEP', 'pablo honey', %s),
+                  (%s, 'Different artist', 'Creep', 'Pablo Honey', %s),
+                  (%s, 'No album', 'Single', '', %s)""",
+        (alice, at(7, 9), alice, at(7, 10), alice, at(7, 11)),
+    )
+    data = q.get_highlights(cur, alice)
+    assert data["tracks"][0]["track_name"].lower() == "creep"
+    assert data["tracks"][0]["artist_name"].lower() == "radiohead"
+    assert data["tracks"][0]["plays"] == 2
+    assert data["artists"][0]["plays"] == 7
+    assert data["albums"][0]["album_name"] == "The Record"
+    assert data["albums"][0]["plays"] == 5
+    pablo = [r for r in data["albums"] if r["album_name"].lower() == "pablo honey"]
+    assert sorted(r["plays"] for r in pablo) == [1, 2]
+    assert all(r["album_name"] for r in data["albums"])
+
+
+def test_highlights_windows_and_inclusive_boundary(conn, cur, alice):
+    conn.execute(
+        """INSERT INTO scrobbles (user_id, artist_name, track_name, album_name, listened_at)
+           VALUES (%s, 'Older', 'Forty days ago', 'Older album', now() - interval '40 days'),
+                  (%s, 'Older', 'Six months boundary', 'Older album', now() - interval '182 days'),
+                  (%s, 'Older', 'Before six months', 'Older album', now() - interval '182 days 1 second')""",
+        (alice, alice, alice),
+    )
+    assert sum(r["plays"] for r in q.get_highlights(cur, alice, 30)["artists"]) == 12
+    assert sum(r["plays"] for r in q.get_highlights(cur, alice, 182)["artists"]) == 14
+    assert sum(r["plays"] for r in q.get_highlights(cur, alice)["artists"]) == 15
+
+
+def test_highlights_empty_window(conn, cur, alice):
+    conn.execute("UPDATE scrobbles SET listened_at = listened_at - interval '2 years'")
+    data = q.get_highlights(cur, alice, 30)
+    assert data == {"tracks": [], "artists": [], "albums": []}
+
+
+def test_highlights_returns_top_twenty_for_each_list(conn, cur, alice):
+    conn.execute(
+        """INSERT INTO scrobbles (user_id, artist_name, track_name, album_name, listened_at)
+           SELECT %s, 'Artist ' || n, 'Track ' || n, 'Album ' || n,
+                  now() - make_interval(secs => n)
+           FROM generate_series(1, 25) AS n""", (alice,),
+    )
+    data = q.get_highlights(cur, alice)
+    assert all(len(rows) == 20 for rows in data.values())
+    assert data["artists"][0]["artist_name"] == "Radiohead"
+    assert data["albums"][0]["album_name"] == "The Record"
+    assert data["tracks"][0]["track_name"] == "Track 1"
+    assert data["tracks"][-1]["track_name"] == "Track 20"
+
+
+@pytest.mark.parametrize("days", [7, 30, 90, 182, 365, None])
+def test_highlights_drilldowns_match_rankings(conn, cur, alice, days):
+    conn.execute(
+        """INSERT INTO scrobbles (user_id, artist_name, track_name, album_name, listened_at)
+           VALUES (%s, 'RADIOHEAD', 'CREEP', 'pablo honey', now() - interval '1 day'),
+                  (%s, 'Other artist', 'Creep', 'Pablo Honey', now() - interval '1 day'),
+                  (%s, 'Radiohead', 'Creep', 'Pablo Honey', now() - interval '40 days'),
+                  (%s, 'Radiohead', 'Creep', 'Pablo Honey', now() - interval '400 days')""",
+        (alice, alice, alice, alice),
+    )
+    for kind, rankings in q.get_highlights(cur, alice, days).items():
+        for item in rankings:
+            filters = {"artist": item["artist_name"], "days": days}
+            if kind == "tracks":
+                filters["track"] = item["track_name"]
+            elif kind == "albums":
+                filters["album"] = item["album_name"]
+            rows = q.get_scrobbles(cur, alice, None, 200, 0, **filters)
+            assert len(rows) == item["plays"]
+            assert q.count_scrobbles(cur, alice, None, **filters) == item["plays"]
+
+
+def test_exact_drilldown_treats_punctuation_literally_and_preserves_paging(conn, cur, alice):
+    artist, track, album = 'Artist "100%_"', 'Track "100%_"', 'Album "100%_"'
+    values = [
+        (artist, track, album),
+        (artist.upper(), track.upper(), album.upper()),
+        (artist + " extra", track, album),
+        (artist, track + " extra", album + " extra"),
+        ('Artist "100XX"', 'Track "100XX"', 'Album "100XX"'),
+    ]
+    for i, names in enumerate(values):
+        conn.execute(
+            """INSERT INTO scrobbles (user_id, artist_name, track_name, album_name, listened_at)
+               VALUES (%s, %s, %s, %s, now() - make_interval(secs => %s))""",
+            (alice, *names, i),
+        )
+    filters = dict(artist=artist, track=track, album=album, days=30)
+    first = q.get_scrobbles(cur, alice, None, 1, 0, sort="track_name", **filters)
+    second = q.get_scrobbles(cur, alice, None, 1, 1, sort="track_name", **filters)
+    assert len(first) == len(second) == 1
+    assert first[0]["listened_at"] != second[0]["listened_at"]
+    assert q.count_scrobbles(cur, alice, None, **filters) == 2
+    assert q.count_scrobbles(cur, alice, None, artist=artist) == 3
+
+
 # --- streaks -----------------------------------------------------------------
 
 
