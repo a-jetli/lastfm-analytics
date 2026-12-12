@@ -152,6 +152,7 @@ app/
   queries/           SQL
   static/index.html  the frontend
 schema.sql           tables, indexes, views, curation seed rows
+migrations/          changes to apply by hand to an existing database
 ```
 
 Dependencies point one way. Routers call queries and sync_service, queries only
@@ -198,8 +199,13 @@ Roughly 14% of tracks come back from Last.fm with no duration, so listening
 hours is a slight undercount.
 
 Usernames are trimmed and lowercased before database lookups and inserts, so
-different casing uses the same user. Existing mixed-case records need a separate
-merge; normalizing input does not change stored records.
+different casing uses the same user. The `users` table rejects capitals. A
+database created before that rule needs a one-time merge of mixed-case accounts.
+Back it up, then run:
+
+```bash
+docker compose exec -T db psql -v ON_ERROR_STOP=1 -U postgres -d lastfm < migrations/001_lowercase_usernames.sql
+```
 
 
 Powered by AudioScrobbler. Artist, album and track names link back to Last.fm.

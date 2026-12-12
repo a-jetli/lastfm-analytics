@@ -67,6 +67,7 @@ Rotation is not a Last.fm proxy. Most dashboard reads query the local database a
 |   |-- test_queries.py          SQL semantics, time zones, idempotency, and query plans
 |   `-- test_search_parser.py    database-free search grammar tests
 |-- schema.sql                   fresh-database schema, seed rules, indexes, and view
+|-- migrations/                  hand-applied changes for existing databases
 |-- Dockerfile                   application image
 |-- docker-compose.yml           application and PostgreSQL deployment
 |-- .github/workflows/ci-cd.yml  test and SSH deployment pipeline
@@ -168,7 +169,7 @@ PostgreSQL is both the analytical store and the coordination boundary. The schem
 | Column | Meaning |
 | --- | --- |
 | `id` | identity primary key used by every user-scoped relation |
-| `lastfm_username` | unique public Last.fm handle |
+| `lastfm_username` | unique public Last.fm handle, lowercase enforced by a check |
 | `last_synced_at` | completed-import high-water mark, null until a pull finishes |
 
 `last_synced_at` is not simply the time of the newest stored scrobble. It records the start time of a successfully completed import. That distinction closes a race: scrobbles created while a long import is running are newer than the captured start time and will be included on the next import.
@@ -273,7 +274,7 @@ An expression unique index on `(user_id, lower(artist_name))` makes differently 
 
 ### 4.9 Schema lifecycle
 
-`schema.sql` is a fresh-database initializer. Docker's PostgreSQL entrypoint runs it only when creating a new data volume. There is no migration framework, schema version table, or automatic upgrade sequence. Schema changes to an existing deployment must be applied manually and in the correct order.
+`schema.sql` is a fresh-database initializer. Docker's PostgreSQL entrypoint runs it only when creating a new data volume. There is no migration framework, schema version table, or automatic upgrade sequence. Schema changes to an existing deployment live in `migrations/` and must be applied manually and in the correct order.
 
 This creates a vital operational distinction:
 

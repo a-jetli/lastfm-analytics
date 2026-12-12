@@ -3,7 +3,11 @@
 CREATE TABLE users (
     id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     lastfm_username TEXT NOT NULL UNIQUE,
-    last_synced_at TIMESTAMPTZ  -- sync high-water mark. null means never synced
+    last_synced_at TIMESTAMPTZ,  -- sync high-water mark. null means never synced
+    -- Last.fm usernames are case-insensitive. the app lowercases its input, and
+    -- this stops a stray capital from becoming a second account.
+    CONSTRAINT users_lastfm_username_lowercase
+        CHECK (lastfm_username = lower(lastfm_username))
 );
 
 CREATE TABLE scrobbles (
