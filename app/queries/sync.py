@@ -21,14 +21,28 @@ def create_user(cur, username: str) -> int:
 
 def insert_scrobble(cur, user_id: int, track: dict) -> None:
     # leans on UNIQUE(user_id, track_name, listened_at) in schema.sql, so a
-    # duplicate scrobble is skipped rather than raised.
+    # duplicate scrobble is skipped rather than raised. NOT EXISTS covers what that
+    # key cannot: Last.fm corrects a title's casing after the fact, so re-reading
+    # the play would store it a second time.
     cur.execute(
         """
         INSERT INTO scrobbles (user_id, artist_name, track_name, album_name, listened_at)
-        VALUES (%s, %s, %s, %s, to_timestamp(%s))
+        SELECT %(user_id)s, %(artist)s, %(name)s, %(album)s, to_timestamp(%(uts)s)
+        WHERE NOT EXISTS (
+            SELECT 1 FROM scrobbles
+            WHERE user_id = %(user_id)s
+              AND listened_at = to_timestamp(%(uts)s)
+              AND lower(track_name) = lower(%(name)s)
+        )
         ON CONFLICT (user_id, track_name, listened_at) DO NOTHING
         """,
-        (user_id, track["artist"], track["name"], track["album"], int(track["uts"])),
+        {
+            "user_id": user_id,
+            "artist": track["artist"],
+            "name": track["name"],
+            "album": track["album"],
+            "uts": int(track["uts"]),
+        },
     )
 
 

@@ -22,6 +22,11 @@ log = logging.getLogger(__name__)
 
 # older than this and the next query re-syncs
 SYNC_INTERVAL = timedelta(days=1)
+# how far behind the high-water mark each sync re-reads. Last.fm stamps a play
+# with when it started but lists it only once submitted, so a song playing during
+# a sync, or an offline phone uploading later, lands behind the mark. two weeks is
+# the oldest play Last.fm is reported to accept.
+LATE_SCROBBLE_WINDOW = timedelta(days=14)
 # how long an explicit join blocks before the sync finishes in the background.
 # paid once, since reads use wait=False. long enough for the first page to land,
 # then the status pill takes over.
@@ -64,6 +69,13 @@ def _is_stale(last_synced_at) -> bool:
     return datetime.now(timezone.utc) - last_synced_at > SYNC_INTERVAL
 
 
+def _sync_since(last_synced_at) -> int | None:
+    # None asks for the full history, for a user who has never finished a sync
+    if last_synced_at is None:
+        return None
+    return int((last_synced_at - LATE_SCROBBLE_WINDOW).timestamp())
+
+
 def is_syncing(user_id: int) -> bool:
     """true if a sync thread for this user is running in this process.
 
@@ -89,10 +101,10 @@ def ensure_fresh(user_id: int, username: str, last_synced_at, force: bool = Fals
             # already in flight, so wait on it below rather than start a second
             pass
         elif force or _is_stale(last_synced_at):
-            # incremental if we have synced before, full backfill if not
-            since = int(last_synced_at.timestamp()) if last_synced_at else None
             thread = threading.Thread(
-                target=_run_sync, args=(user_id, username, since), daemon=True
+                target=_run_sync,
+                args=(user_id, username, _sync_since(last_synced_at)),
+                daemon=True,
             )
             _active[user_id] = thread
             thread.start()
@@ -456,8 +468,7 @@ def _sync_all_stale() -> None:
         users = cur.fetchall()
     for user_id, username, last_synced_at in users:
         if _is_stale(last_synced_at):
-            since = int(last_synced_at.timestamp()) if last_synced_at else None
-            _run_sync(user_id, username, since)
+            _run_sync(user_id, username, _sync_since(last_synced_at))
 
 
 if __name__ == "__main__":

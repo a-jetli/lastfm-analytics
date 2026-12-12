@@ -172,7 +172,7 @@ PostgreSQL is both the analytical store and the coordination boundary. The schem
 | `lastfm_username` | unique public Last.fm handle, lowercase enforced by a check |
 | `last_synced_at` | completed-import high-water mark, null until a pull finishes |
 
-`last_synced_at` is not simply the time of the newest stored scrobble. It records the start time of a successfully completed import. That distinction closes a race: scrobbles created while a long import is running are newer than the captured start time and will be included on the next import.
+`last_synced_at` is not simply the time of the newest stored scrobble. It records the start time of a successfully completed import. That distinction closes a race: scrobbles created while a long import is running are newer than the captured start time and will be included on the next import. Plays submitted late can still land behind the mark, so each import starts 14 days before it (section 6).
 
 Username uniqueness is exact and case-sensitive under the database's normal text semantics. If Last.fm treats differently cased handles as the same identity, Rotation can create logically duplicate users.
 
@@ -189,7 +189,7 @@ Each row is one completed listen:
 | `album_name` | nullable remote album spelling |
 | `listened_at` | absolute event time as `TIMESTAMPTZ` |
 
-The uniqueness constraint is `(user_id, track_name, listened_at)`. Inserts use conflict-ignore semantics, so overlapping and repeated imports are idempotent. A genuine replay at a different timestamp remains distinct.
+The uniqueness constraint is `(user_id, track_name, listened_at)`. Inserts use conflict-ignore semantics, so overlapping and repeated imports are idempotent. A genuine replay at a different timestamp remains distinct. The insert also skips a play whose title differs only by case from one stored at the same second, because Last.fm corrects casing after the fact.
 
 The constraint deliberately favors a small remote-event identity, but it omits artist name. Two different artists with the same track title scrobbled by one user at the exact same timestamp collide. Conversely, spelling or Unicode variants remain separate logical values throughout exact-key paths.
 
@@ -376,7 +376,7 @@ The importer requests newest pages first. Its safe-update sequence is:
 
 ```text
 sync_started_at = current UTC time
-since = previous last_synced_at, if any
+since = previous last_synced_at minus 14 days, if any
 
 for page 1 through total_pages:
     call Last.fm
@@ -391,6 +391,8 @@ commit
 Page-level commits are the durability choice. A failure on page 80 retains pages 1 through 79. Because the watermark is unchanged, the next run re-requests the overlap, and the unique constraint discards duplicates.
 
 Updating the watermark to the sync start instead of finish time prevents a gap for tracks created during import. Overlap is accepted and made cheap by idempotent inserts.
+
+The 14-day look-back covers plays submitted late. Last.fm stamps a play with its start time but lists it only once submitted, so a song playing during an import, or an offline phone uploading days later, appears behind the watermark. Two weeks is the oldest play Last.fm is reported to accept; its documentation gives no number.
 
 The 0.25 second pause is per importing thread. It approximates four paginated calls per second for one user but is not a process-wide or deployment-wide limiter. Concurrent users and enrichment workers can exceed that aggregate rate.
 
@@ -1266,7 +1268,7 @@ These statements should remain true through future changes:
 3. Routers do not contain analytical SQL.
 4. A scrobble page can be imported repeatedly without duplicate stored events under the chosen identity key.
 5. The sync watermark advances only after complete pagination.
-6. The watermark uses sync start time so mid-sync events are not skipped.
+6. The watermark uses sync start time, and imports start 14 days before it, so mid-sync and late plays are not skipped.
 7. Raw tags remain recoverable and cleaning is centralized in one database view.
 8. Any metric assigning one genre per play uses a deterministic primary-tag rule.
 9. Local calendar metrics and their drill-downs use the same listener time zone.
