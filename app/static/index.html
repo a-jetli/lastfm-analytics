@@ -103,7 +103,24 @@
   .nav button { padding: 3px 0; }
   .nav [aria-current] { padding: 3px 10px; margin: 0 -10px; }
   .status { text-align: center; padding: 9px 0; border-bottom: 1px dotted; }
-  .status:empty { display: none; }
+  /* a faint record, for waiting. its top, right, bottom and left light up in turn, then go out in the same order.
+     small ones carry a single groove, since more would blur */
+  @property --gone { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+  @property --here { syntax: "<angle>"; inherits: false; initial-value: 360deg; }
+  .wheel { --grooves: #0000 41%, #0009 43% 45%, #0000 47% 52%, #0009 54% 56%, #0000 58% 63%, #0009 65% 67%, #0000 69% 74%, #0009 76% 78%, #0000 80% 87%, #000 89%;
+    position: relative; display: inline-block; width: 1em; height: 1em; border-radius: 50%;
+    background: radial-gradient(circle closest-side, transparent 6%, currentColor 9% 30%, transparent 33%); }
+  .wheel::before, .wheel::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: currentColor; mask: radial-gradient(circle closest-side, var(--grooves)); }
+  .wheel::after { opacity: .25; }
+  .wheel::before { animation: lap .77s steps(1) infinite;
+    background: conic-gradient(from -45deg, transparent var(--gone), currentColor 0 var(--here), transparent 0);
+    mask: radial-gradient(circle closest-side, var(--grooves)), repeating-conic-gradient(from -45deg, transparent 0 7deg, #000 0 83deg, transparent 0 90deg); mask-composite: intersect; }
+  @keyframes lap { 0% { --gone: 0deg; --here: 90deg; } 14.3% { --here: 180deg; } 28.6% { --here: 270deg; } 42.9% { --here: 360deg; }
+    57.1% { --gone: 90deg; } 71.4% { --gone: 180deg; } 85.7%, 100% { --gone: 270deg; --here: 360deg; } }
+  .status .wheel { --grooves: #0000 52%, #000a 57% 63%, #0000 68% 80%, #000 86%; font-size: 22px; margin-right: 9px; vertical-align: -.24em; } .status:not(.busy) .wheel, main:not(.busy) > .wheel { display: none; }
+  .empty .wheel { font-size: 48px; }
+  main > .wheel { position: fixed; z-index: 1; left: 50%; top: 50%; translate: -50% -50%; font-size: 76px; }
+  main > div { transition: opacity .2s; } main.busy > div { opacity: .15; }
 
   .range { gap: 0 20px; margin-top: 16px; }
   .range button { padding: 4px 0; color: var(--s); }
@@ -271,10 +288,13 @@
   .big { font: 900 84px/1 var(--slab); text-align: center; }
 
   /* home */
-  .home { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 440px); gap: 20px 44px; align-items: center; padding: 32px 0 40px; }
-  .home p { margin-bottom: 13px; max-width: 54ch; } .home .lead { font-size: 23px; line-height: 1.25; font-weight: 600; }
-  .home form { justify-content: center; margin-top: 22px; } .home form input { width: 210px; padding: 9px 12px; } .home form button { padding: 9px 18px; }
-  .home .hint { color: var(--s); font-size: 15.5px; margin: 12px auto 0; text-align: center; max-width: 42ch; }
+  /* the record gives up its size first, so the whole page fits the window down to the footer */
+  .home { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, min(440px, 46%)); gap: 16px clamp(28px, 5vw, 52px); align-items: center; padding: 26px 0 28px; }
+  .home p { font-size: 17.5px; line-height: 1.45; margin-bottom: 14px; max-width: 52ch; } .home .lead { font-size: 31px; line-height: 1.15; font-weight: 600; text-wrap: balance; }
+  .home .note { color: var(--s); font-size: 15.5px; line-height: 1.45; font-style: italic; margin: 0; }
+  .home .deck { width: min(100%, max(150px, (100dvh - 390px) * 1.1)); margin: 0 auto; }
+  .home form { justify-content: center; margin-top: 20px; } .home form input { width: 210px; padding: 9px 12px; } .home form button { padding: 9px 18px; }
+  .home .hint { color: var(--s); font-size: 15.5px; line-height: 1.35; margin: 10px auto 0; text-align: center; }
 
   footer { border-top: 4px solid var(--k); padding-top: 9px; text-align: center; color: var(--s); font-size: 15.5px; text-wrap: balance; }
   dialog { background: var(--p); color: var(--k); border: 4px solid var(--k); padding: 22px 26px; width: min(540px, calc(100vw - 32px)); max-height: 80vh; overflow-y: auto; }
@@ -285,6 +305,9 @@
     body { padding: 12px 14px 24px; }
     .mast { gap: 12px; justify-items: center; } .mast h1 { grid-column: 1; font-size: min(92px, 22vw); } .mast form { grid-column: 1; justify-self: center; }
     .mast, .one, .pair, .habits, .artists, .home { grid-template-columns: minmax(0, 1fr); }
+    .home { gap: 10px; padding: 14px 0 14px; } .home p { font-size: 16px; line-height: 1.35; margin-bottom: 8px; } .home .lead { font-size: 23px; }
+    .home .note, .home .hint { font-size: 14.5px; line-height: 1.35; margin-bottom: 0; } .home .hint { margin-top: 7px; } .home form { margin-top: 12px; }
+    .home .deck { width: min(100%, max(120px, (100dvh - 630px) * 1.1)); } .band { font-size: min(20px, 4.6vw); }
     .nav { gap: 2px 18px; font-size: 18px; } .nav button, .range button { padding-top: 8px; padding-bottom: 8px; }
     .one { padding: 14px 8px; gap: 12px; } .one .deck { width: 190px; margin: 0 auto; }
     .tags button { padding: 5px 0; }
@@ -314,16 +337,17 @@
     </div>
     <div class="band" id="band">Personal music charts from your Last.fm history</div>
     <nav class="nav" id="nav" aria-label="Sections" hidden></nav>
-    <div class="status" id="status" role="status" aria-live="polite"></div>
+    <div class="status" id="status" role="status" aria-live="polite" hidden><i class="wheel"></i><span></span></div>
   </header>
 
   <main>
+    <i class="wheel"></i>
     <div class="home" id="home">
       <div>
-        <p class="lead">I wanted access to more history and analytics from the music I listened to. I built Rotation to solve that problem.</p>
+        <p class="lead">Rotation was built to get more analytics out of your music streams.</p>
         <p>To start, log in or sign up at <a href="https://www.last.fm/join" target="_blank" rel="noopener">last.fm</a> and connect to whatever services you stream on. Everything you play after that gets tracked, letting you explore your full history, streaks, genres, trends, binges, taste shifts, and more.</p>
         <p>This app works through Last.fm to consolidate all your streams across a single usable API. Sign up, connect your accounts, and the app does the rest.</p>
-        <p class="soft">Note that data collection only starts once you sign up and connect your accounts, so anything you played before that is invisible to the application.</p>
+        <p class="note">Note that data collection only starts once you sign up and connect, so anything you played before that won't show up.</p>
       </div>
       <div>
         <div class="deck"></div>
@@ -331,7 +355,7 @@
           <input name="user" placeholder="Last.fm username" aria-label="Last.fm username" autocomplete="off" autocapitalize="none" spellcheck="false" required>
           <button>Load</button>
         </form>
-        <p class="hint">Enter your Last.fm username above to view your analytics. If this is your first time using Rotation, it may take a few minutes to sync all your Last.fm streams.</p>
+        <p class="hint">Your first load can take a few minutes.</p>
       </div>
     </div>
     <div id="view" hidden></div>
@@ -473,6 +497,7 @@ const titleBtn = (kind, artist, name) => `<button type="button" class="lk cut ti
 const trackLink = (artist, track) => `<a class="lk ti" href="${lfmTrack(artist, track)}" target="_blank" rel="noopener">${esc(track)}</a>`;
 const genreBtn = t => `<button type="button" class="lk cut" data-genre="${esc(t)}">${esc(t)}</button>`;
 const empty = text => `<p class="empty">${text}</p>`;
+const spinning = text => empty(`<i class="wheel" role="img" aria-label="${esc(text)}"></i>`);
 const failed = empty("This part didn't load. Reload the page to try again."), nothing = empty('Nothing played in these dates.');
 const buttons = (label, name, options, current) => `<div class="range" role="group" aria-label="${label}">${options.map(([value, text]) =>
   `<button type="button" data-${name}="${value}" aria-pressed="${value === current}">${text}</button>`).join('')}</div>`;
@@ -874,7 +899,7 @@ async function rate(artist, verdict, button) {
   } catch {
     if (user !== S.user) return;
     if (button) button.disabled = false;
-    $('status').textContent = "That didn't save. Try again.";
+    say("That didn't save. Try again.");
   }
 }
 
@@ -883,7 +908,7 @@ function compareTab() {
   const form = `<form id="compare" style="justify-content: center; margin: 24px 0 8px"><input name="other" value="${them || ''}" placeholder="Another Last.fm username" aria-label="Compare with" autocomplete="off" autocapitalize="none" spellcheck="false" style="width: 230px"><button>Compare</button></form>
     <p class="sub">Any Last.fm username works. Someone new takes a moment to load.</p>`;
   if (!c) return form;
-  if (c.message) return form + empty(esc(c.message));
+  if (!c.result) return form + (c.message ? empty(esc(c.message)) : spinning(`Comparing with ${c.other}`));
   const r = c.result, table = (heading, first, rows) => section(heading, rows.length ? `<table><colgroup><col><col style="width: 88px"><col style="width: 100px"></colgroup><thead><tr><th>${first}</th><th class="r cut">${you}</th><th class="r cut">${them}</th></tr></thead><tbody>${rows.join('')}</tbody></table>` : empty('Nothing in common yet.'));
   const tagRow = t => `<tr><td>${genreBtn(t.tag)}</td><td class="r num">${t.a_pct}%</td><td class="r num">${t.b_pct}%</td></tr>`;
   return `${form}${r.pending ? `<p class="sub">Still loading ${them}'s history. Artists are ready, and genres and the score fill in shortly, so compare again in a moment.</p>` : ''}
@@ -920,7 +945,7 @@ async function loadPlays() {
   const params = {tz: TZ, search, limit: P.size, offset: P.offset, sort: P.sort, dir: P.dir};
   for (const k of ['start', 'end', 'days', 'artist', 'track', 'album']) if (f[k]) params[k] = f[k];
   let data;
-  try { data = await get('scrobbles', params); } catch { data = null; }
+  try { data = await waiting(get('scrobbles', params)); } catch { data = null; }
   if (mine !== playsRequest || S.tab !== 'Plays') return;
   const reset = P.filter || P.search ? ' <button type="button" class="lk" data-reset style="font-size: 17px">Show all plays</button>' : '';
   if (!data) { $('play-count').innerHTML = `Plays didn't load. Try again in a moment.${reset}`; return; }
@@ -967,7 +992,7 @@ async function show({slide = false, hold = null} = {}) {
   for (const b of $('nav').children) b.dataset.tab === S.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
   $('band').innerHTML = `<a href="${lfm('user', S.user)}" target="_blank" rel="noopener">${esc(S.user)}</a>${S.tab in S.ranges ? `, ${rangeDate(rangeStart())} to ${longDate(today())}` : ''}`;
   const needs = NEEDS[S.tab] ? NEEDS[S.tab]() : {}, names = Object.keys(needs);
-  const settled = await Promise.allSettled(Object.values(needs));
+  const settled = await waiting(Promise.allSettled(Object.values(needs)));
   if (mine !== showing) return;  // something newer is on its way
   const d = {};
   names.forEach((n, i) => { if (settled[i].status === 'fulfilled') d[n] = settled[i].value; });
@@ -1004,12 +1029,12 @@ function go({tab = S.tab, artist = S.artist}) {
 }
 
 function goHome(push) {
-  showing++; opening++; clearTimeout(poll); S.user = S.compare = null;
+  showing++; opening++; clearTimeout(poll); waiting(); S.user = S.compare = null;
   if (push) history.pushState(null, '', location.pathname);
   document.documentElement.classList.remove('direct');
   $('home').hidden = false; $('view').hidden = $('nav').hidden = $('load-top').hidden = true;
   $('band').textContent = 'Personal music charts from your Last.fm history';
-  $('foot').textContent = ''; $('status').textContent = ''; document.title = 'Rotation';
+  $('foot').textContent = ''; say(''); document.title = 'Rotation';
 }
 
 async function openUser(user, {tab = 'Overview', artist = null, push = true} = {}) {
@@ -1020,7 +1045,7 @@ async function openUser(user, {tab = 'Overview', artist = null, push = true} = {
   document.querySelectorAll('.load input').forEach(i => { i.value = user; });
   document.title = `${user} on Rotation`;
   if (push && address() !== location.hash) history.pushState(null, '', address());
-  await loadBasics();
+  await waiting(loadBasics());
   await show();
   if (user !== S.user) return;
   watchSync(user);
@@ -1033,19 +1058,32 @@ async function loadBasics() {
   $('foot').textContent = life.plays ? keep(`Compiled from ${count(life.plays, 'play')} since ${longDate(life.first_day)}. `) : '';
 }
 
+// the line under the masthead, with the wheel while something is still running
+function say(text, busy = false) {
+  $('status').hidden = !text; $('status').classList.toggle('busy', busy); $('status').lastElementChild.textContent = text;
+}
+// dims the page under a wheel until `work` is done, unless that takes under a
+// third of a second. only the newest wait counts.
+let latest;
+async function waiting(work) {
+  const mine = latest = {}, main = document.querySelector('main');
+  const timer = setTimeout(() => mine === latest && main.classList.add('busy'), 300);
+  try { return await work; } finally { clearTimeout(timer); if (mine === latest) main.classList.remove('busy'); }
+}
+
 const problem = (status, user) => status === 404 ? `No Last.fm user named “${user}”. Check the spelling.` : 'Couldn\'t load that right now. Try again in a moment.';
 
 async function load(user) {
-  $('status').textContent = `Loading ${user}`;
+  say(`Loading ${user}`, true);
   try {
     // the one request that waits on a sync, for a few seconds at most. a 404
     // means Last.fm doesn't know the name, and nothing was created.
     const r = await fetch(`${API}/sync/${enc(user)}`, {method: 'POST'});
-    if (!r.ok) { $('status').textContent = problem(r.status, user); return; }
-    $('status').textContent = '';
+    if (!r.ok) { say(problem(r.status, user)); return; }
+    say('');
     cache = new Map();
     await openUser(user.toLowerCase());
-  } catch { $('status').textContent = problem(0, user); }
+  } catch { say(problem(0, user)); }
 }
 
 // opening a saved address reads what is stored. only Load asks Last.fm for more.
@@ -1059,10 +1097,10 @@ async function route() {
   // the page on screen keeps working, and whatever is opened next wins.
   cache = new Map();
   let status = 200;
-  try { await allTime('totals', user); } catch (e) { status = Number(e.message); }
+  try { await waiting(allTime('totals', user)); } catch (e) { status = Number(e.message); }
   if (mine !== opening) return;
   if (status === 200) return openUser(user, {...at, push: false});
-  goHome(false); $('status').textContent = status === 404 ? `${name} hasn't been loaded yet. Enter the name to load it.` : problem(status, name);
+  goHome(false); say(status === 404 ? `${name} hasn't been loaded yet. Enter the name to load it.` : problem(status, name));
 }
 
 // while a pull runs, report it and redraw at each stage: plays landed, then
@@ -1077,9 +1115,9 @@ async function watchSync(user, stage = null) {
     const now = s.syncing ? s.phase || 'pulling' : 'done';
     if (stage && now !== stage) { cache = new Map(); await loadBasics(); if (user !== S.user) return; show(); }
     stage = now;
-    $('status').textContent = now === 'pulling' ? `Getting your history from Last.fm. ${count(s.scrobbles, 'play')} so far.`
+    say(now === 'pulling' ? `Getting your history from Last.fm. ${count(s.scrobbles, 'play')} so far.`
       : now === 'enriching' ? 'Almost there. Adding genres and song lengths.'
-      : s.last_synced_at ? '' : 'The last update didn\'t finish. This is what loaded, and it will keep trying.';
+      : s.last_synced_at ? '' : 'The last update didn\'t finish. This is what loaded, and it will keep trying.', now !== 'done');
     if (now === 'done') return;
   }
   poll = setTimeout(() => watchSync(user, stage), 2500);
@@ -1087,7 +1125,7 @@ async function watchSync(user, stage = null) {
 
 async function openGenre(tag) {
   const user = S.user, body = rows => `<h2 id="dialog-title">${esc(tag)}</h2>${rows}`;
-  $('dialog-body').innerHTML = body(empty('Loading'));
+  $('dialog-body').innerHTML = body(spinning('Loading'));
   $('dialog').showModal();
   let rows = null;
   try { rows = await get('genre', {tag}); } catch { /* shown below */ }
@@ -1175,7 +1213,7 @@ document.addEventListener('submit', e => {
 
 async function compare(other) {
   if (!other) return;
-  const mine = S.compare = {other, message: `Comparing with ${other}`};
+  const mine = S.compare = {other, message: ''};
   show();
   let done;
   try {
