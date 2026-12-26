@@ -183,30 +183,113 @@ def test_loyalty_excludes_artists_under_five_plays(cur, alice):
     assert "Nobody" not in {r["artist_name"] for r in q.get_loyalty(cur, alice, "UTC")}
 
 
-def test_loyalty_ranks_a_steady_favourite_above_a_one_day_binge(cur, alice):
-    """the metric fix. the denominator runs from an artist's first play to the
-    user's last play overall, so a burst you never returned to keeps decaying.
-
-    Radiohead: 5 active days, first play day 0, user's last play day 6
-               -> 5 / 7 = 0.71
-    boygenius: 5 plays all on day 1, so 1 active day
-               -> 1 / 6 = 0.17
-    against each artist's own span, the old denominator, boygenius scored 1.00
-    and came first, which is what made the number meaningless.
+def test_loyalty_excludes_one_day_binges_including_latest_day_burst(conn, cur, alice):
+    """Heavy rotation requires >=5 plays across >=2 distinct local days, so a
+    one-day binge never qualifies, even on the user's latest play day where
+    1 / 1 used to score 1.00 and outrank steady favourites.
     """
+    conn.execute(
+        """INSERT INTO scrobbles (user_id, artist_name, track_name, album_name, listened_at)
+           SELECT %s, 'Latest Burst', 'Track ' || n, NULL, %s + make_interval(hours => n)
+           FROM generate_series(1, 5) AS n""",
+        (alice, at(6, 10)),
+    )
+    rows = q.get_loyalty(cur, alice, "UTC")
+    assert [r["artist_name"] for r in rows] == ["Radiohead"]
+    assert float(rows[0]["loyalty"]) == pytest.approx(0.71)
+
+
+def test_loyalty_counts_distinct_local_days_within_range(conn, cur, alice):
+    # 4 plays at 23:00-23:03 UTC day 5 + 1 play at 01:00 UTC day 6:
+    # 2 local days in UTC (included), 1 local day in New York (excluded).
+    conn.execute(
+        """INSERT INTO scrobbles (user_id, artist_name, track_name, album_name, listened_at)
+           SELECT %s, 'Midnight Split', 'Track ' || n, NULL, %s + make_interval(mins => n)
+           FROM generate_series(0, 3) AS n""",
+        (alice, at(5, 23)),
+    )
+    conn.execute(
+        """INSERT INTO scrobbles (user_id, artist_name, track_name, album_name, listened_at)
+           VALUES (%s, 'Midnight Split', 'Track 4', NULL, %s)""",
+        (alice, at(6, 1)),
+    )
+    # 1 play 20 days ago + 5 plays on day 6: qualifies all-time (2 days),
+    # excluded in the 7-day range where only 1 day remains.
+    conn.execute(
+        """INSERT INTO scrobbles (user_id, artist_name, track_name, album_name, listened_at)
+           VALUES (%s, 'Old Plus Burst', 'Early', NULL, %s)""",
+        (alice, at(-10, 12)),
+    )
+    conn.execute(
+        """INSERT INTO scrobbles (user_id, artist_name, track_name, album_name, listened_at)
+           SELECT %s, 'Old Plus Burst', 'Burst ' || n, NULL, %s + make_interval(hours => n)
+           FROM generate_series(1, 5) AS n""",
+        (alice, at(6, 10)),
+    )
+    utc_all = {r["artist_name"] for r in q.get_loyalty(cur, alice, "UTC")}
+    ny_all = {r["artist_name"] for r in q.get_loyalty(cur, alice, "America/New_York")}
+    utc_week = {r["artist_name"] for r in q.get_loyalty(cur, alice, "UTC", days=7)}
+    assert "Midnight Split" in utc_all
+    assert "Midnight Split" not in ny_all
+    assert "Old Plus Burst" in utc_all
+    assert "Old Plus Burst" not in utc_week
+
+
+def test_loyalty_window_is_measured_to_the_users_last_play(conn, cur, alice):
+    # days_since_first_play runs to the user's last play, not the artist's own
+    # span. Short Run has 5 plays across days 1 and 2 (own span 2 days -> 1.00),
+    # while alice's last play is day 6 (denominator 6 -> 2/6 = 0.33).
+    conn.execute(
+        """INSERT INTO scrobbles (user_id, artist_name, track_name, album_name, listened_at)
+           SELECT %s, 'Short Run', 'Track ' || n, NULL, %s + make_interval(hours => n)
+           FROM generate_series(1, 4) AS n""",
+        (alice, at(1, 10)),
+    )
+    conn.execute(
+        """INSERT INTO scrobbles (user_id, artist_name, track_name, album_name, listened_at)
+           VALUES (%s, 'Short Run', 'Track 5', NULL, %s)""",
+        (alice, at(2, 10)),
+    )
     rows = q.get_loyalty(cur, alice, "UTC")
     by_name = {r["artist_name"]: r for r in rows}
+    assert by_name["Radiohead"]["days_since_first_play"] == 7  # day 0 through day 6
+    assert by_name["Short Run"]["days_since_first_play"] == 6  # day 1 through day 6
+    assert by_name["Short Run"]["active_days"] == 2
     assert float(by_name["Radiohead"]["loyalty"]) == pytest.approx(0.71)
-    assert float(by_name["boygenius"]["loyalty"]) == pytest.approx(0.17)
-    assert [r["artist_name"] for r in rows] == ["Radiohead", "boygenius"]
+    assert float(by_name["Short Run"]["loyalty"]) == pytest.approx(0.33)
+    assert [r["artist_name"] for r in rows] == ["Radiohead", "Short Run"]
 
 
-def test_loyalty_window_is_measured_to_the_users_last_play(cur, alice):
-    # days_since_first_play, not the artist's own span. boygenius only ever
-    # played on day 1, but the window still runs to the user's day 6.
-    rows = {r["artist_name"]: r for r in q.get_loyalty(cur, alice, "UTC")}
-    assert rows["Radiohead"]["days_since_first_play"] == 7  # day 0 through day 6
-    assert rows["boygenius"]["days_since_first_play"] == 6  # day 1 through day 6
+def test_loyalty_ranks_by_unrounded_share_while_returning_two_decimals(conn, cur):
+    from decimal import Decimal
+
+    with conn.cursor() as c:
+        bob = qsync.create_user(c, "bob")
+    # Latest user play is day 6.
+    # Steady: 5 plays across days -10..-6 -> 5/17 = 0.2941... (rounds to 0.29)
+    # Burstier: 6 plays (5 on day 0, 1 on day 6) -> 2/7 = 0.2857... (rounds to 0.29)
+    # Burstier has more plays, so sorting on rounded loyalty breaks the tie the wrong way.
+    for day in range(-10, -5):
+        conn.execute(
+            """INSERT INTO scrobbles (user_id, artist_name, track_name, album_name, listened_at)
+               VALUES (%s, 'Steady', %s, NULL, %s)""",
+            (bob, f"T{day}", at(day, 12)),
+        )
+    conn.execute(
+        """INSERT INTO scrobbles (user_id, artist_name, track_name, album_name, listened_at)
+           SELECT %s, 'Burstier', 'B' || n, NULL, %s + make_interval(hours => n)
+           FROM generate_series(1, 5) AS n""",
+        (bob, at(0, 1)),
+    )
+    conn.execute(
+        """INSERT INTO scrobbles (user_id, artist_name, track_name, album_name, listened_at)
+           VALUES (%s, 'Burstier', 'B6', NULL, %s)""",
+        (bob, at(6, 12)),
+    )
+    rows = q.get_loyalty(cur, bob, "UTC")
+    assert [r["artist_name"] for r in rows] == ["Steady", "Burstier"]
+    assert [r["loyalty"] for r in rows] == [Decimal("0.29"), Decimal("0.29")]
+    assert [str(r["loyalty"]) for r in rows] == ["0.29", "0.29"]
 
 
 # --- month boundaries --------------------------------------------------------
@@ -235,7 +318,6 @@ def _one_play_at_a_month_boundary(conn) -> int:
 @pytest.mark.parametrize(
     "call,key",
     [
-        (lambda cur, uid, tz: q.get_monthly_report(cur, uid, "month", tz), "month"),
         (lambda cur, uid, tz: q.get_listening_time(cur, uid, "month", tz), "month"),
         (lambda cur, uid, tz: q.get_monthly_summary(cur, uid, tz), "month"),
         (lambda cur, uid, tz: q.get_discovery(cur, uid, tz), "month"),
@@ -264,20 +346,17 @@ def test_every_clock_cell_equals_the_rows_its_filter_returns(cur, alice, tz):
     assert cells, "fixture data fell outside the clock's time window"
     assert sum(c["plays"] for c in cells) == CORPUS_PLAYS
     for cell in cells:
-        search = f'date:{cell["day"].isoformat()} part:{q.PART_NAMES[cell["part"]]}'
+        search = f'date:{cell["start"].isoformat()} part:{q.PART_NAMES[cell["part"]]}'
         assert q.count_scrobbles(cur, alice, search, tz=tz) == cell["plays"], search
 
 
 def test_clock_buckets_by_local_day_not_utc_day(cur, alice):
-    # day 5's play is 03:30 utc, which is 23:30 on day 4 in new york. it must
-    # move one column left and from night into evening.
-    day5, day4 = at(5, 0).date(), at(5, 0).date() - timedelta(days=1)
-    utc = {(c["day"], c["part"]): c["plays"] for c in q.get_listening_clock(cur, alice, "UTC")}
-    ny = {(c["day"], c["part"]): c["plays"] for c in q.get_listening_clock(cur, alice, "America/New_York")}
-
-    assert utc[(day5, 0)] == 1  # night of day 5 in UTC
-    assert (day5, 0) not in ny  # nothing there in New York
-    assert ny[(day4, 3)] == 1  # evening of day 4 instead
+    # 14:00 utc on day 2 is the afternoon in utc, and still the morning in new york
+    day = at(2, 0).date()
+    utc = {(c["start"], c["part"]): c["plays"] for c in q.get_listening_clock(cur, alice, "UTC")}
+    ny = {(c["start"], c["part"]): c["plays"] for c in q.get_listening_clock(cur, alice, "America/New_York")}
+    assert (utc[(day, 1)], utc.get((day, 0))) == (1, None)
+    assert (ny[(day, 0)], ny.get((day, 1))) == (1, None)
 
 
 # --- paged table: the total can never disagree with the rows ------------------
@@ -341,6 +420,24 @@ def test_comparing_a_user_with_themselves_scores_100(conn, cur, alice):
     assert with_self["shared_artist_count"] > 0
 
 
+def test_compatibility_answers_the_same_every_time(conn, cur, alice):
+    """genres with equal shares came out in set order, which python shuffles per
+    process, so the cut at 10 or 15 showed different genres after a restart."""
+    with conn.cursor() as c:
+        bob = qsync.create_user(c, "bob")
+        for n, name in enumerate("dcba"):
+            qsync.insert_artist_tag(c, name, f"genre {name}", 100)
+            for user in (alice, bob):
+                qsync.insert_scrobble(c, user, {
+                    "artist": name, "name": "x", "album": None, "uts": int(at(3, 1, n).timestamp())})
+    conn.commit()
+    result = q.get_compatibility(cur, alice, bob)
+    genres = [f"genre {name}" for name in "abcd"]
+    assert [t["tag"] for t in result["shared_tags"]] == genres
+    assert [t["tag"] for t in result["divergent_tags"]] == genres
+    assert [a["artist_name"] for a in result["shared_artists"]] == list("abcd")
+
+
 # the recommender path runs on a plain tuple cursor in production, since
 # _refresh_recommendations uses conn.cursor(), so these use one too rather than
 # the dict_row cursor the analytics layer needs.
@@ -368,11 +465,16 @@ def test_recommendations_exclude_played_artists_across_casing(conn, alice):
         corpus: dict[str, dict[str, float]] = {}
         for artist, tag, weight in qrec.get_tag_corpus(c):
             corpus.setdefault(artist, {})[tag] = float(weight)
-        plays = dict(qrec.get_user_plays(c, alice))
+        play_rows = qrec.get_user_play_counts(c, alice)
+        plays = {artist: total for artist, total, _ in play_rows}
+        recent = {artist: rec for artist, _, rec in play_rows if rec > 0}
 
     vectors = recommender.build_artist_vectors(corpus, recommender.compute_idf(corpus))
     ranked = recommender.recommend(
-        recommender.build_user_vector(plays, vectors), vectors, set(plays)
+        recommender.build_user_vector(plays, vectors),
+        vectors,
+        set(plays),
+        recent_vector=recommender.build_user_vector(recent, vectors),
     )
     assert ranked, "nothing scored; the assertion below would be vacuous"
     assert "radiohead" not in {a.lower() for a, _ in ranked}
@@ -396,16 +498,6 @@ def test_tag_corpus_gives_one_vector_per_artist(conn, alice):
 # every artist in the corpus otherwise arrives through scrobbles, so candidates
 # ("tagged artists you have not played") are empty by construction at one user.
 # these cover the two db-side halves. the Last.fm call itself is not tested.
-
-
-def test_top_artists_are_most_played_first_and_fold_casing(conn, alice):
-    from app.queries import recommend as qrec
-
-    with conn.cursor() as c:
-        top = qrec.get_top_artists(c, alice, limit=10)
-    # Radiohead 6 plays (5 plus 1 lowercase), boygenius 5, Nobody 1.
-    assert top[:2] == ["Radiohead", "boygenius"]
-    assert "radiohead" not in top, "casing variant leaked in as a second seed"
 
 
 def test_filter_unknown_artists_drops_played_and_tagged(conn, alice):
@@ -445,11 +537,16 @@ def test_a_tagged_unplayed_artist_becomes_recommendable(conn, alice):
         corpus: dict[str, dict[str, float]] = {}
         for artist, tag, weight in qrec.get_tag_corpus(c):
             corpus.setdefault(artist, {})[tag] = float(weight)
-        plays = dict(qrec.get_user_plays(c, alice))
+        play_rows = qrec.get_user_play_counts(c, alice)
+        plays = {artist: total for artist, total, _ in play_rows}
+        recent = {artist: rec for artist, _, rec in play_rows if rec > 0}
 
     vectors = recommender.build_artist_vectors(corpus, recommender.compute_idf(corpus))
     ranked = recommender.recommend(
-        recommender.build_user_vector(plays, vectors), vectors, set(plays)
+        recommender.build_user_vector(plays, vectors),
+        vectors,
+        set(plays),
+        recent_vector=recommender.build_user_vector(recent, vectors),
     )
     assert "Widened Candidate" in {artist for artist, _ in ranked}
 
@@ -457,21 +554,17 @@ def test_a_tagged_unplayed_artist_becomes_recommendable(conn, alice):
 # --- the tag exclusion rule ---------------------------------------------------
 
 
-def test_exclusion_view_stays_cheap(conn, cur, alice):
-    """the first version of this rule used a correlated NOT EXISTS that
-    re-scanned the `allowed` cte once per row: 10ms became 1.3s on a 6k-row
-    corpus, and every genre query reads this view.
-
-    asserts the suppression is planned as an anti-join, so the excluded set is
-    built once and hashed. deliberately does not assert "no SubPlan anywhere":
-    the blocklist NOT IN is a hashed subplan, evaluated once, and always was.
+def test_tag_view_reads_only_the_artists_asked_for(conn, cur, alice):
+    """every genre query asks the view about one listener's artists. if the view
+    ever materializes a step, the filter stops reaching the table and each query
+    pays for every artist's tags again, which was 350ms on a 15k-artist corpus.
     """
     with conn.cursor() as c:
-        qsync.insert_artist_tag(c, "Arijit Singh", "bollywood", 100)
-        qsync.insert_artist_tag(c, "Arijit Singh", "pop", 90)
-        c.execute("EXPLAIN SELECT count(*) FROM artist_tags_clean")
+        c.execute("SET LOCAL enable_seqscan = off")  # a tiny table would seq scan
+        c.execute("EXPLAIN SELECT * FROM artist_tags_clean WHERE artist_name = ANY(%s)", (["Radiohead"],))
         plan = "\n".join(row[0] for row in c.fetchall())
-    assert "Anti Join" in plan, f"suppression is no longer an anti-join:\n{plan}"
+    assert "CTE Scan" not in plan, plan
+    assert "Index Cond: (artist_name = ANY" in plan, plan
 
 
 def test_context_tags_suppress_pop_and_hiphop(conn, cur, alice):
@@ -506,6 +599,9 @@ def test_context_tags_suppress_pop_and_hiphop(conn, cur, alice):
         lambda cur, uid, days: q.get_binges(cur, uid, 1, days),
         lambda cur, uid, days: q.get_song_binges(cur, uid, 1, days),
         lambda cur, uid, days: q.get_loyalty(cur, uid, "UTC", days),
+        lambda cur, uid, days: q.get_artists(cur, uid, days),
+        lambda cur, uid, days: q.get_listening_clock(cur, uid, "UTC", days),
+        lambda cur, uid, days: q.get_listening_time(cur, uid, "day", "UTC", days),
     ],
 )
 def test_range_picker_narrows_and_never_widens(conn, cur, alice, call):

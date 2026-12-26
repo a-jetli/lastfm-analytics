@@ -9,11 +9,11 @@ It works by pulling your scrobble history into a common PostgreSQL database, all
 FastAPI + Postgres backend, one static HTML page as the frontend, served by the
 same app.
 
-![Overview](images/heatmap.png)
+![Overview](images/overview.png)
 
-![Trends](images/listening-trends.png)
+![Trends](images/trends.png)
 
-![Genres](images/genres.png)
+![Taste](images/taste.png)
 
 
 ## Run it
@@ -60,79 +60,97 @@ new, and rebuild recommendations.
 Reads never wait on a sync. They return whatever is committed and let the
 frontend poll `/sync/{user}/status` for progress.
 
+On the first manual Load for a user each week, resetting Monday UTC,
+`POST /sync/{user}` also fetches up to 25 of their latest Last.fm loved tracks.
+Comparisons, background syncs, and `GET` reads do not refresh loved tracks.
+
 Analytics endpoints, all under `/analytics/{user}`:
 
 ```
-/streaks          longest and current listening streak
-/discovery        new artists per month
-/loyalty          how often you come back to an artist ("Heavy rotation" in the UI)
-/clock            per-day x part-of-day grid, one cell per real date
-/genre-clock      genre breakdown of a typical Friday night, Sunday morning, etc
-/summary          month by month digest
-/hours            listening hours, weekly or monthly
-/report           plays over time
-/binges           albums you hammered in a week
-/song-binges      same for tracks
-/tag-shift        how your genres moved over time
-/genre            your tracks in one genre
-/artist           one artist's plays, genres, top tracks
-/scrobbles        searchable, paged play history
-/highlights       top 20 most-played songs, artists and albums
-/export.csv       download all stored scrobbles as CSV
-/recommendations  artists to try, plus tracks, plus your seeds and blocks
-/feedback         POST/DELETE "more like this" or "not interested" on an artist
-/artists          artists you've played, for the "more like this" suggestions
-/compatibility/{other}   taste overlap with another user
+/totals                plays, artists, hours and first day for a range,
+                       plus how many new artists you came back to (all time)
+/habits                comebacks, growers, instant favorites and other patterns
+/streaks               longest and current listening streak
+/discovery             new artists per month
+/loyalty               regulars: artists with 5+ plays over 2+ local days
+/clock                 the listening heatmap: day, week or month x morning, afternoon or night
+/genre-clock           genre breakdown of a typical Friday night, Sunday morning, etc
+/summary               month by month digest
+/hours                 plays and listening hours over time
+/binges                albums you hammered in a week
+/song-binges           same for tracks
+/tag-shift             genre evolution over time
+/genre                 your tracks in one genre
+/artist                one artist's page: plays, rank, biggest day, chart run, genres
+/scrobbles             searchable, paged play history
+/highlights            top 20 most-played songs, artists and albums
+/export.csv            download all stored scrobbles as CSV
+/recommendations       artists to try, plus tracks, plus your seeds and blocks
+/feedback              POST/DELETE "more like this" or "not interested" on an artist
+/artists               every artist played in a range, with plays
+/compatibility/{other} taste overlap with another user
 ```
 
-`/loyalty`, `/tag-shift`, `/binges`, `/song-binges`, `/clock` and `/genre-clock`
-take `?days=` to limit the window (0 = all time). `/report` and `/hours` take
-`?period=week|month`. Anything that buckets by date takes `?tz=`.
+`?days=` limits a request to a rolling window ending now, and 0 means all time.
+`/totals`, `/highlights`, `/artists`, `/artist`, `/clock`, `/genre-clock`,
+`/hours`, `/loyalty`, `/tag-shift`, `/binges` and `/song-binges` take
+it. `/clock`, `/hours` and `/artist` also take
+`?period=day|week|month`. `/artist` takes `?name=`. Anything that buckets
+by date takes `?tz=`.
 
-Most played on Trends uses the same 7d, 30d, 90d, 6mo, 1y and All range buttons
-as the other sections. `/highlights?days=` selects the same rolling windows.
-Each list shows five rows at a time and scrolls through up to 20 results.
-Click a name to open Scrobbles for that exact track, artist or album within the
-selected range. `/scrobbles` accepts exact `artist`, `track`, `album` filters and
-`days` for these clicks. Paging and sorting preserve the filters.
-Rankings combine capitalization variants of names and keep songs and albums
-from different artists separate. Albums with no recorded name are excluded.
+`/habits` always reads the whole history and leaves out any habit with no
+examples.
 
-Download CSV on Scrobbles exports every stored play, including repeat listens,
+`/highlights` returns up to 20 songs, artists and albums. `previous_rank` is
+where each one stood in the equal-length window before, or null if it wasn't
+played then. Rankings combine capitalization variants of names and keep songs and
+albums from different artists separate. Albums with no recorded name are excluded.
+
+On the page, each tab keeps its own dates: Overview opens on 30 days, Trends on 90
+days, Taste on a year and Artists on all time. Plays, Habits and Compare always
+cover the whole history. Clicking a song, a bar or a heatmap square opens Plays
+with exactly the plays that were counted. `/scrobbles` accepts exact `artist`,
+`track` and `album` filters plus `days`, `start` and `end` for these clicks, and
+paging and sorting preserve them.
+
+Download CSV on Plays exports every stored play, including repeat listens,
 with `listened_at`, `title`, `artist` and `album`. It ignores search and date
 filters. Timestamps use UTC; missing albums are blank. The UTF-8 file opens in
 Excel and streams from PostgreSQL without loading the full history into memory.
 
 `/feedback?artist=X&verdict=seed|block` tunes the recommender by hand. A block
-drops the artist and keeps it out of later rebuilds; a seed makes the list bend
-toward artists like it, and sends one `artist.getSimilar` call to go find some.
+drops the artist and excludes it from later rebuilds. A seed steers the list
+toward similar artists and fills the shared 10-name similar-artist cache with
+`artist.getSimilar`.
 
-Scrobble search takes field terms: `artist:`, `track:`, `album:`, `year:`,
-`month:`, `day:`, `date:`, `part:`, plus bare text. Quote values with spaces,
-like `artist:"Tyler, the Creator"`. Anything it can't parse falls through to
+Search on Plays takes field terms: `artist:`, `track:`, `album:`, `year:`,
+`month:`, `day:`, `date:`, `part:`, `hour:`, plus bare text. Hours use a 24 hour
+clock and can be a range, like `hour:21-23`. Parts are `morning` (5 am to noon),
+`afternoon` (noon to 8 pm) and `night` (8 pm to 5 am, counted toward the day it
+started on). Quote values with spaces, like
+`artist:"Tyler, the Creator"`. Anything it can't parse falls through to
 free text instead of getting dropped.
 
 ## Recommendations
 
-Each artist becomes a vector over genre tags
-weighted by TF-IDF, so rare tags like shoegaze count for much more than
-universal ones like rock. Your taste vector is the sum of the artists you play,
-scaled by log(1 + play score), where play score decays on a 90 day half life so
-recent listening drives the result. Everything you haven't played gets scored by
-cosine similarity. Top 20 get cached.
+Each artist becomes a vector over genre tags weighted by TF-IDF, so rare tags
+like shoegaze count for more than broad ones like rock. Your taste profile
+blends recent listening and lifetime listening into one artist recommendation
+list. Candidates rank by cosine similarity, adjusted for result variety, and
+exclude artists you have already played or blocked. The top 20 get cached. If
+you type a seed artist with no usable genre tags, the recommender falls back to
+that artist's cached similar artists.
 
-Candidates can only be artists the app has tags for, and tags are normally only
-fetched for artists someone has played. With few users that leaves almost
-nothing to recommend, so the maintenance pass also takes each user's top 10
-artists, asks Last.fm for 10 similar artists each, and stores tags for any that
-are new. Those artists have no plays attached, which is exactly what makes them
-recommendable. It skips users who already have a full set, so the cost is a
-one-time ~110 API calls per user rather than something that repeats.
+Tag-based candidates need stored genre tags, which are normally fetched only for
+artists someone has played. To expand the pool, the app keeps a shared cache of
+up to 10 similar artist names per artist from Last.fm and stores tags for new
+names. Explicit seeds and recent favorites populate this cache even when a user
+already has a full recommendation list.
 
-Track recommendations skip the vector math, because tags describe artists and
-not songs. They come from SQL over cached top tracks: popular songs by artists
-you already love but have never played, and entry points into each recommended
-artist.
+Track recommendations skip the vector math because tags describe artists, not
+songs. They run in SQL over cached top tracks to suggest unplayed songs by your
+favorite artists, supplemented by repeat choices from other listeners, plus
+entry points into each recommended artist.
 
 Genre tags are user defined, so they can be misleading, messy and might get spammed.
 Tags get stored raw and cleaned at read time in one view (`artist_tags_clean`): lowercase, map spelling
@@ -151,8 +169,8 @@ app/
   routers/           URLs and JSON
   queries/           SQL
   static/index.html  the frontend
+  static/fonts/      Rokkitt and Barlow Semi Condensed (open licenses included)
 schema.sql           tables, indexes, views, curation seed rows
-migrations/          changes to apply by hand to an existing database
 ```
 
 Dependencies point one way. Routers call queries and sync_service, queries only
@@ -199,13 +217,10 @@ Roughly 14% of tracks come back from Last.fm with no duration, so listening
 hours is a slight undercount.
 
 Usernames are trimmed and lowercased before database lookups and inserts, so
-different casing uses the same user. The `users` table rejects capitals. A
-database created before that rule needs a one-time merge of mixed-case accounts.
-Back it up, then run:
+different casing uses the same user. The `users` table rejects capitals.
 
-```bash
-docker compose exec -T db psql -v ON_ERROR_STOP=1 -U postgres -d lastfm < migrations/001_lowercase_usernames.sql
-```
-
+`schema.sql` only runs when a database is created, and deploys never touch the
+database. If you change the schema, apply the same change by hand to any database
+that already exists, before you deploy the code that needs it.
 
 Powered by AudioScrobbler. Artist, album and track names link back to Last.fm.

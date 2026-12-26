@@ -60,32 +60,18 @@ def get_tracks_missing_durations(cur, user_id: int | None = None):
     """work list for the duration backfill: (artist, track) pairs in scrobbles
     but not in track_durations. NOT EXISTS is what makes it incremental. pass
     user_id for one user, omit it for the global sweep."""
-    if user_id is None:
-        cur.execute(
-            """
-            SELECT DISTINCT s.artist_name, s.track_name
-            FROM scrobbles s
-            WHERE NOT EXISTS (
-                SELECT 1 FROM track_durations d
-                WHERE d.artist_name = s.artist_name
-                  AND d.track_name  = s.track_name
-            )
-            """
+    cur.execute(
+        """
+        SELECT DISTINCT s.artist_name, s.track_name
+        FROM scrobbles s
+        WHERE (%(user_id)s::int IS NULL OR s.user_id = %(user_id)s)
+          AND NOT EXISTS (
+            SELECT 1 FROM track_durations d
+            WHERE d.artist_name = s.artist_name AND d.track_name = s.track_name
         )
-    else:
-        cur.execute(
-            """
-            SELECT DISTINCT s.artist_name, s.track_name
-            FROM scrobbles s
-            WHERE s.user_id = %s
-              AND NOT EXISTS (
-                SELECT 1 FROM track_durations d
-                WHERE d.artist_name = s.artist_name
-                  AND d.track_name  = s.track_name
-            )
-            """,
-            (user_id,),
-        )
+        """,
+        {"user_id": user_id},
+    )
     return cur.fetchall()
 
 
@@ -105,28 +91,17 @@ def insert_track_duration(cur, artist_name: str, track_name: str, duration_ms: i
 def get_artists_missing_tags(cur, user_id: int | None = None):
     """work list for the tag backfill: artists in scrobbles with no rows in
     artist_tags. same shape and user_id semantics as durations above."""
-    if user_id is None:
-        cur.execute(
-            """
-            SELECT DISTINCT s.artist_name
-            FROM scrobbles s
-            WHERE NOT EXISTS (
-                SELECT 1 FROM artist_tags a WHERE a.artist_name = s.artist_name
-            )
-            """
+    cur.execute(
+        """
+        SELECT DISTINCT s.artist_name
+        FROM scrobbles s
+        WHERE (%(user_id)s::int IS NULL OR s.user_id = %(user_id)s)
+          AND NOT EXISTS (
+            SELECT 1 FROM artist_tags a WHERE a.artist_name = s.artist_name
         )
-    else:
-        cur.execute(
-            """
-            SELECT DISTINCT s.artist_name
-            FROM scrobbles s
-            WHERE s.user_id = %s
-              AND NOT EXISTS (
-                SELECT 1 FROM artist_tags a WHERE a.artist_name = s.artist_name
-            )
-            """,
-            (user_id,),
-        )
+        """,
+        {"user_id": user_id},
+    )
     return cur.fetchall()
 
 
@@ -140,3 +115,35 @@ def insert_artist_tag(cur, artist_name: str, tag: str, weight: int) -> None:
         """,
         (artist_name, tag, weight),
     )
+
+
+def loves_due(cur, user_id: int) -> bool:
+    """true when loved tracks have not been synced in the current Monday-UTC week."""
+    cur.execute(
+        """
+        SELECT loves_synced_at IS NULL
+            OR date_trunc('week', loves_synced_at AT TIME ZONE 'UTC')
+             < date_trunc('week', now() AT TIME ZONE 'UTC')
+        FROM users
+        WHERE id = %s
+        """,
+        (user_id,),
+    )
+    row = cur.fetchone()
+    return bool(row and row[0])
+
+
+def replace_loved_tracks(cur, user_id: int, tracks: list[tuple[str, str]]) -> None:
+    """replace a user's stored loved tracks and stamp loves_synced_at in one
+    transaction. an empty list clears old rows and still marks the week done."""
+    cur.execute("DELETE FROM loved_tracks WHERE user_id = %s", (user_id,))
+    if tracks:
+        cur.executemany(
+            """
+            INSERT INTO loved_tracks (user_id, artist_name, track_name)
+            VALUES (%s, %s, %s)
+            ON CONFLICT (user_id, artist_name, track_name) DO NOTHING
+            """,
+            [(user_id, artist_name, track_name) for artist_name, track_name in tracks],
+        )
+    cur.execute("UPDATE users SET loves_synced_at = now() WHERE id = %s", (user_id,))

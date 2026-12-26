@@ -4,6 +4,7 @@ CREATE TABLE users (
     id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     lastfm_username TEXT NOT NULL UNIQUE,
     last_synced_at TIMESTAMPTZ,  -- sync high-water mark. null means never synced
+    loves_synced_at TIMESTAMPTZ, -- last successful loved-tracks sync. null means never synced
     -- Last.fm usernames are case-insensitive. the app lowercases its input, and
     -- this stops a stray capital from becoming a second account.
     CONSTRAINT users_lastfm_username_lowercase
@@ -111,33 +112,27 @@ ON CONFLICT DO NOTHING;
 -- trim, apply aliases, drop the sentinel and blocklisted tags, apply the
 -- exclusion pairs, then collapse to one row per (artist, tag) keeping the
 -- strongest weight so joins cannot double-count a play.
+--
+-- NOT MATERIALIZED and the outer IN are what keep it fast. a query for a few
+-- artists reads only their tags through the index, and the EXISTS runs only for
+-- the few tags some rule excludes.
 CREATE VIEW artist_tags_clean AS
-WITH mapped AS (
+WITH mapped AS NOT MATERIALIZED (
     SELECT at.artist_name,
            COALESCE(al.canonical, lower(trim(at.tag))) AS tag,
            at.weight
     FROM artist_tags at
     LEFT JOIN tag_aliases al ON al.alias = lower(trim(at.tag))
     WHERE at.tag <> ''
-),
-allowed AS (  -- unconditional drops first, so exclusions match canonical tags
-    SELECT * FROM mapped WHERE tag NOT IN (SELECT tag FROM tag_blocklist)
-),
--- every (artist, tag) the rules kill, built once. small, since only artists
--- carrying a context tag contribute. written as a set plus an anti-join rather
--- than the obvious correlated NOT EXISTS, which re-scanned the `allowed` cte per
--- row and took this view from 10ms to 1.3s on a 6k-row corpus. every genre
--- query reads it.
-suppressed AS (
-    SELECT DISTINCT a.artist_name, x.excluded_tag AS tag
-    FROM allowed a
-    JOIN tag_exclusions x ON x.context_tag = a.tag
 )
-SELECT a.artist_name, a.tag, MAX(a.weight) AS weight
-FROM allowed a
-LEFT JOIN suppressed s ON s.artist_name = a.artist_name AND s.tag = a.tag
-WHERE s.artist_name IS NULL
-GROUP BY a.artist_name, a.tag;
+SELECT artist_name, tag, MAX(weight) AS weight
+FROM mapped m
+WHERE tag NOT IN (SELECT tag FROM tag_blocklist)
+  AND NOT (tag IN (SELECT excluded_tag FROM tag_exclusions) AND EXISTS (
+      SELECT 1 FROM mapped c JOIN tag_exclusions x ON x.context_tag = c.tag
+      WHERE c.artist_name = m.artist_name AND x.excluded_tag = m.tag
+        AND c.tag NOT IN (SELECT tag FROM tag_blocklist)))
+GROUP BY artist_name, tag;
 
 -- each artist's globally most-played tracks from artist.getTopTracks, best
 -- first, so rank 1 is biggest. feeds song recommendations, fetched on a schedule
@@ -148,6 +143,18 @@ CREATE TABLE artist_top_tracks (
     track_name  TEXT NOT NULL,
     rank        INTEGER NOT NULL,
     PRIMARY KEY (artist_name, track_name)
+);
+
+-- shared cache of similar artists from artist.getSimilar, keyed by lowercase
+-- artist name. names holds up to 10 returned display names in order; an empty
+-- array marks a successful lookup with no results so later passes skip it.
+CREATE TABLE artist_similars (
+    artist_name TEXT PRIMARY KEY,
+    names       TEXT[] NOT NULL,
+    CONSTRAINT artist_similars_artist_name_lowercase
+        CHECK (artist_name = lower(artist_name)),
+    CONSTRAINT artist_similars_max_names
+        CHECK (cardinality(names) <= 10)
 );
 
 -- cached artist recommendations: precomputed output, not source data. rebuilt
@@ -173,9 +180,8 @@ CREATE TABLE artist_feedback (
     user_id     INTEGER REFERENCES users(id) NOT NULL,
     artist_name TEXT NOT NULL,
     verdict     TEXT NOT NULL CHECK (verdict IN ('block', 'seed')),
-    -- when the similar lookup last ran for this seed. null means pending.
-    -- without it a seed would re-fetch its similars every pass forever, since
-    -- the tag inserts are NOT EXISTS filtered but the lookups are not.
+    -- unused: similar lookups now cache in artist_similars. kept so existing
+    -- databases need no change.
     expanded_at TIMESTAMPTZ
 );
 -- lower(), because the same artist reaches this table from two sources that
@@ -183,3 +189,12 @@ CREATE TABLE artist_feedback (
 -- split that once put already-played artists back into their own list.
 CREATE UNIQUE INDEX idx_artist_feedback_key
     ON artist_feedback (user_id, lower(artist_name));
+
+-- latest 25 Last.fm loved tracks per user, refreshed at most once per UTC
+-- calendar week on an explicit manual refresh. replaced atomically per user.
+CREATE TABLE loved_tracks (
+    user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    artist_name TEXT NOT NULL,
+    track_name  TEXT NOT NULL,
+    PRIMARY KEY (user_id, artist_name, track_name)
+);

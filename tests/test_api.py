@@ -43,7 +43,6 @@ ENDPOINTS = [
     "clock",
     "summary",
     "hours",
-    "report",
     "binges",
     "tag-shift",
     "recommendations",
@@ -98,7 +97,7 @@ def test_health_does_not_touch_the_database(client, monkeypatch):
 # every endpoint that buckets by day, week or month takes ?tz=. junk has to
 # degrade on all of them, not just the clock: postgres raises on an unknown zone
 # name, which would turn a bad ?tz= into a 500. _tz validates with zoneinfo.
-TZ_AWARE = ["clock", "streaks", "discovery", "loyalty", "summary", "hours", "report", "tag-shift"]
+TZ_AWARE = ["clock", "streaks", "discovery", "loyalty", "summary", "hours", "tag-shift"]
 
 
 @pytest.mark.parametrize("endpoint", TZ_AWARE)
@@ -135,6 +134,10 @@ def test_negative_offset_is_clamped(client):
         "date:july",
         "month:13",
         "year:abc",
+        "year:0",  # postgres has no year 0
+        "year:99999999",
+        "year:\u00b2",  # isdigit() says yes, int() says no
+        "month:\u00b2",
         "artist:Guns N' Roses",  # shlex raises on this; the regex tokenizer must not
         "foo:bar",
         "'; DROP TABLE scrobbles; --",

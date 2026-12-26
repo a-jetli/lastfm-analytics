@@ -5,1612 +5,1226 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rotation</title>
 <script>
-  // set theme before paint so it doesn't flash. light by default.
-  (function () { try { document.documentElement.setAttribute('data-theme', localStorage.getItem('theme') || 'light'); } catch (e) {} })();
+  // set the colors before paint so they don't flash. older visits saved a
+  // light/dark theme, and dark carries over as Night.
+  (function () {
+    var color = 'Pink';
+    try { color = localStorage.getItem('color') || (localStorage.getItem('theme') === 'dark' ? 'Night' : 'Pink'); } catch (e) {}
+    document.documentElement.setAttribute('data-color', color);
+    // a link to someone's page shouldn't flash the home page first
+    if (location.hash.length > 2) document.documentElement.classList.add('direct');
+  })();
 </script>
 <style>
-  /* cool gradient skies. violet #6331FF accent, peach #FFB68A against it,
-     #000001 and #CEC8FA at the ends. light mode sits on the lavender end of the
-     ramp, dark on the indigo end. one palette, not two schemes. */
-  :root {
-    --bg: #f6f5fe; --bg-2: #ffffff; --raise: #ffffff;
-    --ink: #09002c; --ink-2: #47179a; --muted: #595f61;
-    --line: rgba(9,0,44,.14); --chip: rgba(99,49,255,.07);
-    --accent: #6331ff; --accent-2: #f97a00; --on-accent: #ffffff;
-    --display: "Iowan Old Style", "Charter", Georgia, "Times New Roman", serif;
-    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  }
-  :root[data-theme="dark"] {
-    --bg: #09002c; --bg-2: #150c40; --raise: #240855;
-    --ink: #f6f5fe; --ink-2: #cec8fa; --muted: #9089c0;
-    --line: rgba(206,200,250,.15); --chip: rgba(206,200,250,.07);
-    /* lifted off #6331FF, which vibrates on a dark ground */
-    --accent: #8a6af3; --accent-2: #ffb68a; --on-accent: #09002c;
-  }
-  * { box-sizing: border-box; margin: 0; }
-  body { background: var(--bg); color: var(--ink); font: 15px/1.55 var(--sans);
-         padding: 0 22px 60px; -webkit-font-smoothing: antialiased; }
-  main { max-width: 1080px; margin: 0 auto; }
-  a { color: inherit; }
+  @font-face { font-family: "Barlow Semi Condensed"; font-style: normal; font-weight: 500; font-display: swap; src: url(fonts/barlow-semi-condensed-500-latin-ext.woff2) format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Barlow Semi Condensed"; font-style: normal; font-weight: 500; font-display: swap; src: url(fonts/barlow-semi-condensed-500-latin.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Barlow Semi Condensed"; font-style: normal; font-weight: 600; font-display: swap; src: url(fonts/barlow-semi-condensed-600-latin-ext.woff2) format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Barlow Semi Condensed"; font-style: normal; font-weight: 600; font-display: swap; src: url(fonts/barlow-semi-condensed-600-latin.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Rokkitt"; font-style: italic; font-weight: 500 700; font-display: swap; src: url(fonts/rokkitt-italic-latin-ext.woff2) format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Rokkitt"; font-style: italic; font-weight: 500 700; font-display: swap; src: url(fonts/rokkitt-italic-latin.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Rokkitt"; font-style: normal; font-weight: 700 900; font-display: swap; src: url(fonts/rokkitt-700-latin-ext.woff2) format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Rokkitt"; font-style: normal; font-weight: 700 900; font-display: swap; src: url(fonts/rokkitt-700-latin.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  /* modeled on the printed top 40 surveys radio stations gave away in the 1960s:
+     one ink on colored paper. --p paper, --k ink, --s softer ink, --f field. */
+  :root { --p: #f7ccd3; --k: #1b2468; --s: #454c88; --f: #fbe2e6; --up: #0b5b37; --dn: #b01235;
+    --slab: Rokkitt, Rockwell, "Roboto Slab", serif;
+    --sans: "Barlow Semi Condensed", "Arial Narrow", system-ui, sans-serif; color-scheme: light; }
+  :root[data-color="Blue"] { --p: #a9c0d6; --k: #111d47; --s: #2c3a66; --f: #c6d6e5; --up: #0b4a2b; --dn: #8f0f2c; }
+  :root[data-color="Bombay"] { --p: #eddfb9; --k: #1d3557; --s: #48597a; --f: #f7eed5; --up: #1c5a3c; --dn: #a3282d; }
+  :root[data-color="Cowboy"] { --p: #b2d5ae; --k: #1b3c31; --s: #375649; --f: #cde5c9; --up: #0d5526; --dn: #962b1c; }
+  :root[data-color="White"] { --p: #fafaf7; --k: #171717; --s: #55554f; --f: #fff; --up: #14703f; --dn: #b3202c; }
+  :root[data-color="Cairo"] { --p: #182b4d; --k: #efc668; --s: #c0ad8c; --f: #253a63; --up: #92d8a6; --dn: #ff9f8a; color-scheme: dark; }
+  :root[data-color="Motel"] { --p: #34201a; --k: #95d4b2; --s: #aeb5a0; --f: #473028; --up: #cbe287; --dn: #ff9f80; color-scheme: dark; }
+  :root[data-color="Seaside"] { --p: #521d43; --k: #f3c8a2; --s: #d4a29b; --f: #692e57; --up: #a9dcab; --dn: #ffa891; color-scheme: dark; }
+  :root[data-color="Night"] { --p: #161c4a; --k: #f7ccd3; --s: #c3a3ba; --f: #232a61; --up: #8fe0b0; --dn: #ff96a8; color-scheme: dark; }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--p); color: var(--k); font: 500 17px/1.35 var(--sans);
+    padding: 16px 24px 30px; transition: background-color .35s, color .35s; -webkit-font-smoothing: antialiased; }
+  .sheet { max-width: 1000px; margin: 0 auto; }
+  :where(h1, h2, h3, p, ul, ol, table) { margin: 0; padding: 0; }
+  :where(ul, ol) { list-style: none; }
+  :where(button, input) { font: inherit; color: inherit; border-radius: 0; }
+  :where(button) { background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
+  :where(a) { color: inherit; }
+  [hidden], .direct #home { display: none !important; }
+  :focus-visible { outline: 2px solid var(--k); outline-offset: 2px; }
+  input { background: var(--f); border: 1px solid var(--k); padding: 6px 9px; min-width: 0; }
+  input::placeholder { color: var(--s); opacity: 1; }
+  form { display: flex; }
+  form input + button { border-left: 0; }
+  form > button, .btn { border: 1px solid var(--k); padding: 6px 12px; text-decoration: none; }
+  button:disabled { opacity: .45; cursor: default; }
+  .soft { color: var(--s); } .num { font-variant-numeric: tabular-nums; } .up { color: var(--up); } .dn { color: var(--dn); }
+  .cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .lk { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px;
+    text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); }
+  .lk:hover { text-decoration-color: currentColor; }
+  /* songs and albums are always set in the slab italic, artists never are, so
+     a title reads as a title in a list or in the middle of a sentence */
+  .ti { font-family: var(--slab); font-style: italic; font-weight: 600; font-size: 1.07em; letter-spacing: -.005em; word-spacing: -.09em; }
+
+  /* the browser's own scroll anchoring fights the redraws in show() */
+  #view { overflow-anchor: none; }
 
   /* masthead */
-  header.mast { padding: 24px 0 0; }
-  .mast-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-  .logo { color: var(--accent); font-family: var(--display); font-size: 30px; font-weight: 600; letter-spacing: -.4px; }
-  .mast-r { display: flex; align-items: center; gap: 10px; }
-  form.search { display: flex; gap: 8px; align-items: center; }
-  input { padding: 9px 13px; border: 1px solid var(--line); border-radius: 8px;
-          background: var(--bg-2); color: var(--ink); font: inherit; min-width: 168px; }
-  input::placeholder { color: var(--muted); }
-  input:focus { outline: none; border-color: var(--accent); }
-  button { padding: 9px 15px; border: 0; border-radius: 8px; font: inherit; font-weight: 600;
-           color: var(--on-accent); background: var(--accent); cursor: pointer; }
-  button:disabled { opacity: .4; cursor: default; }
-  .iconbtn { background: var(--bg-2); border: 1px solid var(--line); color: var(--ink-2);
-             padding: 8px 11px; font-size: 15px; line-height: 1; }
-  .iconbtn:hover { color: var(--ink); border-color: var(--accent); }
-  /* sync pill: gone when idle, loud while a pull runs. the dot pulses so it
-     reads as working, not stuck. */
-  #status:empty { display: none; }
-  #status:not(:empty) { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600;
-    color: var(--ink); padding: 7px 13px 7px 11px; border-radius: 999px;
-    background: color-mix(in srgb, var(--accent) 14%, var(--bg-2));
-    border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line)); }
-  /* three-bar eq. one pseudo-element, three gradient layers, and the animation
-     steps the background-size list so one bar is tall per 0.5s frame. no extra
-     dom, which matters because the js sets #status with textContent. */
-  #status:not(:empty)::before { content: ""; width: 13px; height: 10px;
-    background-image: linear-gradient(var(--accent), var(--accent)),
-                      linear-gradient(var(--accent), var(--accent)),
-                      linear-gradient(var(--accent), var(--accent));
-    background-repeat: no-repeat;
-    background-position: 0 100%, 5px 100%, 10px 100%;
-    background-size: 3px 100%, 3px 40%, 3px 40%;
-    animation: stateq 1.5s steps(1, end) infinite; }
-  @keyframes stateq {
-    0%  { background-size: 3px 100%, 3px 40%,  3px 40%; }
-    33% { background-size: 3px 40%,  3px 100%, 3px 40%; }
-    66% { background-size: 3px 40%,  3px 40%,  3px 100%; }
-  }
-  @media (prefers-reduced-motion: reduce) { #status:not(:empty)::before { animation: none; } }
-  .viewing { font-size: 13px; color: var(--muted); margin-top: 8px; }
-  .viewing a { color: var(--ink-2); text-decoration: none; border-bottom: 1px solid var(--line); }
-  .rule { height: 1px; background: var(--line); margin: 16px 0 0; }
+  .mast { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 0 16px; }
+  .mast h1 { grid-column: 2; font: 900 clamp(58px, 11.4vw, 112px)/.8 var(--slab); letter-spacing: -.02em; padding-bottom: .08em; white-space: nowrap; }
+  .mast h1 a { text-decoration: none; }
+  .mast form { grid-column: 3; justify-self: end; }
+  .mast form input { width: 116px; }
+  .ii { position: relative; display: inline-block; }
+  /* the dot on the i. a still record, and quietly the color switch */
+  .dot { position: absolute; left: 50%; top: -.045em; width: .235em; height: .235em; translate: -50%; transition: scale .4s ease-in-out;
+    border-radius: 50%; -webkit-tap-highlight-color: transparent;
+    background: radial-gradient(circle closest-side, var(--k) 0 6%, var(--p) 9% 25%, var(--k) 28% 34%, transparent 36%),
+      conic-gradient(from 20deg, transparent 0 6%, color-mix(in srgb, var(--p) 55%, transparent) 13%, transparent 21% 55%,
+        color-mix(in srgb, var(--p) 42%, transparent) 63%, transparent 71%),
+      repeating-radial-gradient(circle, transparent 0 .9px, color-mix(in srgb, var(--p) 24%, transparent) .9px 1.35px), var(--k); }
+  .dot::after { content: ""; position: absolute; inset: -9px; }
+  /* one spin and one burst of rays, under the pointer and on a few early tab clicks, so people find it. the rays sit on
+     the letter rather than the dot, so they don't spin with it. each starts as a dot, stretches, then drifts off */
+  @property --from { syntax: "<percentage>"; inherits: false; initial-value: 48%; }
+  @property --to { syntax: "<percentage>"; inherits: false; initial-value: 51%; }
+  .ii::after { content: ""; position: absolute; left: 50%; top: .0725em; width: .64em; height: .64em; translate: -50% -50%; opacity: 0; pointer-events: none;
+    --ray: transparent calc(50% - .7px), var(--k) 0 calc(50% + .7px), transparent 0;
+    background: linear-gradient(22.5deg, var(--ray)), linear-gradient(67.5deg, var(--ray)), linear-gradient(112.5deg, var(--ray)), linear-gradient(157.5deg, var(--ray));
+    mask: radial-gradient(circle closest-side, transparent var(--from), #000 0 var(--to), transparent 0); }
+  .dot:hover, .dot:focus-visible { scale: 1.25; animation: turn 1.3s cubic-bezier(.65, 0, .15, 1); }
+  .hint .dot { animation: turn 1.3s cubic-bezier(.65, 0, .15, 1), swell 1.3s ease-in-out; }
+  .hint::after, .ii:has(.dot:hover, .dot:focus-visible)::after { animation: rays 1.3s linear; }
+  @keyframes swell { 40% { scale: 1.25; } }
+  /* faint dots, full length, gone */
+  @keyframes rays { 0% { opacity: 0; --from: 48%; --to: 51%; } 35% { opacity: 1; --from: 51%; --to: 67%; } 90%, 100% { opacity: 0; --from: 70%; --to: 86%; } }
+  .band { text-align: center; text-wrap: balance; font-size: 20px; font-weight: 600;
+    padding: 4px 10px; margin-top: 12px; transition: background-color .35s, color .35s; }
+  .band a { text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  .nav { gap: 2px 22px; padding: 9px 0; border-bottom: 4px solid; font-size: 19px; }
+  .nav button { padding: 3px 0; }
+  .nav [aria-current] { padding: 3px 10px; margin: 0 -10px; }
+  .status { text-align: center; padding: 9px 0; border-bottom: 1px dotted; }
+  .status:empty { display: none; }
 
-  /* Home uses the same header and search controls as the dashboard. */
-  main:has(#landing:not([hidden])) { max-width: 1180px; }
-  main:has(#landing:not([hidden])) .mast-top { justify-content: flex-end; }
-  main:has(#landing:not([hidden])) .logo { font-size: clamp(64px, 9vw, 112px); line-height: 1;
-    letter-spacing: -1.5px; margin-bottom: 32px; }
-  main:has(#landing:not([hidden])) .mast-r { width: auto; }
-  main:has(#landing:not([hidden])) .rule { display: none; }
-  main:has(#landing:not([hidden])) footer { margin-top: 64px; font-size: 14px; }
-  main:has(#landing:not([hidden])) :is(a, button, input):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-  #landing:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-    align-items: center; gap: clamp(40px, 7vw, 100px); padding-top: 36px; }
-  #landing p { color: var(--ink); font: 400 16px/1.55 var(--sans); }
-  .landing-copy p + p { margin-top: 18px; }
-  #landing .landing-note { color: var(--muted); font-size: 15px; line-height: 1.7; }
-  #landing a { color: var(--accent); text-decoration: none; border-bottom: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); }
-  #landing a:hover { border-bottom-color: var(--accent); }
-  .landing-listen { min-width: 0; }
-  .record-scene { position: relative; display: grid; place-items: center; aspect-ratio: 1.2;
-    margin-bottom: 30px; }
-  .record { --sheen-strong: 22%; --sheen-soft: 12%;
-    width: 82%; aspect-ratio: 1; border-radius: 50%; position: relative;
-    background: repeating-radial-gradient(circle, transparent 0 5px, color-mix(in srgb, var(--accent) 12%, transparent) 5px 6px),
-      radial-gradient(circle, color-mix(in srgb, var(--accent) 6%, var(--bg)) 0 64%, transparent 71%);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 16%, transparent); }
-  :root[data-theme="dark"] .record { --sheen-strong: 18%; --sheen-soft: 10%; }
+  .range { gap: 0 20px; margin-top: 16px; }
+  .range button { padding: 4px 0; color: var(--s); }
+  .range [aria-pressed="true"] { color: var(--k); font-weight: 600; box-shadow: inset 0 -2px; }
+  .count { text-align: center; font-size: 21px; margin: 4px 0 18px; }
+  /* Rokkitt's space is half again as wide as Barlow's */
+  h2, h3, .one .who { word-spacing: -.09em; }
+  h2 { font: 900 29px/1 var(--slab); text-align: center; margin-bottom: 8px; }
+  h3 { font: 900 23px/1 var(--slab); text-align: center; }
+  .sec { margin-bottom: 36px; }
+  .sub { text-align: center; color: var(--s); margin: -2px auto 10px; max-width: 70ch; text-wrap: balance; }
+  .more { display: block; margin: 8px auto 0; padding: 3px 0; }
+  .empty { text-align: center; color: var(--s); padding: 14px 0; }
+  .story { font-size: 20px; line-height: 1.45; margin: 0 auto; text-align: center; }
+  .story > span { display: block; text-wrap: balance; }
+  #heat-say > span { display: inline-block; text-wrap: balance; }
+  .story .ti, .habits .ti { line-height: 0; } /* or lines with a title sit taller than the rest */
+  .songs { font-size: 18px; line-height: 1.45; max-width: 52ch; margin: 8px auto 0; text-align: center; text-wrap: balance; } .songs > span { display: inline-block; }
+
+  /* the record from the original home page, in the page's own ink, with an arm.
+     the box is 440 x 400 and the arm is drawn over it in those units. */
+  .deck { position: relative; aspect-ratio: 440 / 400; }
+  .deck svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .record { --g: 5px; --rim: 8px; position: absolute; left: 3.4%; top: 3.75%; width: 84.1%; aspect-ratio: 1; border-radius: 50%;
+    background: repeating-radial-gradient(circle, transparent 0 var(--g), color-mix(in srgb, var(--k) 20%, transparent) var(--g) calc(var(--g) + 1px)),
+      radial-gradient(circle, color-mix(in srgb, var(--k) 10%, var(--p)) 0 64%, transparent 71%);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--k) 30%, transparent); }
   .record::before { content: ""; position: absolute; inset: 0; border-radius: inherit;
-    background: conic-gradient(from 30deg, transparent, color-mix(in srgb, var(--accent) var(--sheen-strong), transparent) 15%,
-      transparent 28% 50%, color-mix(in srgb, var(--accent) var(--sheen-soft), transparent) 65%, transparent 78%);
-    animation: record-turn 24s linear infinite; }
+    background: conic-gradient(from 30deg, transparent, color-mix(in srgb, var(--k) 34%, transparent) 15%,
+      transparent 28% 50%, color-mix(in srgb, var(--k) 20%, transparent) 65%, transparent 78%);
+    animation: turn 24s linear infinite; }
   .record::after { content: ""; position: absolute; inset: 35%; border-radius: 50%;
-    background: radial-gradient(circle, var(--bg) 0 5%, var(--accent) 6% 8%, transparent 9%),
-      conic-gradient(from 45deg, color-mix(in srgb, var(--accent) 65%, var(--bg)), var(--accent),
-        color-mix(in srgb, var(--accent) 65%, var(--bg)));
-    box-shadow: 0 0 0 8px var(--bg), 0 0 0 9px color-mix(in srgb, var(--accent) 20%, transparent); }
-  @keyframes record-turn { to { transform: rotate(360deg); } }
-  #landing-controls form.search { width: 100%; gap: 8px; }
-  #landing-controls input { width: 0; min-width: 0; flex: 1; padding: 14px 16px; }
-  #landing-controls button { padding: 14px 22px; }
-  #landing-controls #status:not(:empty) { margin-top: 12px; }
-  #landing .hint { color: var(--muted); font-size: 14px; margin-top: 16px; line-height: 1.65; }
-  @media (prefers-reduced-motion: reduce) {
-    .record::before { animation: none; }
+    background: radial-gradient(circle, var(--p) 0 5%, var(--k) 6% 8%, transparent 9%),
+      conic-gradient(from 45deg, color-mix(in srgb, var(--k) 65%, var(--p)), var(--k), color-mix(in srgb, var(--k) 65%, var(--p)));
+    box-shadow: 0 0 0 var(--rim) var(--p), 0 0 0 calc(var(--rim) + 1px) color-mix(in srgb, var(--k) 30%, transparent); }
+  .small .record { --g: 3px; --rim: 4px; }
+  @keyframes turn { to { rotate: 360deg; } }
+  .arm { transform-origin: 392px 66px; animation: track 40s ease-in-out infinite alternate; }
+  @keyframes track { to { transform: rotate(4deg); } }
+  .m-hi { stop-color: color-mix(in srgb, var(--p) 45%, #fff); } .m-lo { stop-color: color-mix(in srgb, var(--k) 38%, var(--p)); }
+  .m-mid { stop-color: color-mix(in srgb, var(--k) 14%, var(--p)); } .m-dk { stop-color: var(--k); }
+  .m-dk2 { stop-color: color-mix(in srgb, var(--k) 72%, var(--p)); }
+  :root:is([data-color="Cairo"], [data-color="Motel"], [data-color="Seaside"]) { --metal-edge: color-mix(in srgb, var(--p) 55%, #000); }
+  :root:is([data-color="Cairo"], [data-color="Motel"], [data-color="Seaside"]) .m-hi { stop-color: color-mix(in srgb, var(--k) 45%, #fff); } :root:is([data-color="Cairo"], [data-color="Motel"], [data-color="Seaside"]) .m-mid { stop-color: color-mix(in srgb, var(--k) 80%, var(--p)); }
+  :root:is([data-color="Cairo"], [data-color="Motel"], [data-color="Seaside"]) .m-lo { stop-color: color-mix(in srgb, var(--k) 48%, var(--p)); } :root:is([data-color="Cairo"], [data-color="Motel"], [data-color="Seaside"]) .m-dk { stop-color: color-mix(in srgb, var(--p) 65%, #000); }
+  :root:is([data-color="Cairo"], [data-color="Motel"], [data-color="Seaside"]) .m-dk2 { stop-color: color-mix(in srgb, var(--k) 25%, var(--p)); }
+  :root[data-color="Night"] { --metal-edge: #0a0e2c; }
+  :root[data-color="Night"] .m-hi { stop-color: #fff3f5; } :root[data-color="Night"] .m-mid { stop-color: #c9a9bb; }
+  :root[data-color="Night"] .m-lo { stop-color: #73638d; } :root[data-color="Night"] .m-dk { stop-color: #0d1233; } :root[data-color="Night"] .m-dk2 { stop-color: #3a4078; }
+  .edge { stroke: var(--metal-edge, var(--k)); }
+
+  /* number one */
+  .one { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 26px; border: solid; border-width: 4px 0;
+    padding: 14px 20px 14px 26px; margin-bottom: 28px; text-align: center; }
+  .one .who { font: 900 clamp(34px, 6.2vw, 58px)/.95 var(--slab); margin: 2px 0 8px; }
+  .one .who button { text-wrap: balance; }
+  .one .deck { width: 212px; }
+
+  /* charts */
+  .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 34px; }
+  .chart { --cols: 30px minmax(0, 1fr) 62px 46px; }
+  .chart.still { --cols: 30px minmax(0, 1fr) 0 52px; }
+  .chart.plain { --cols: 30px minmax(0, 1fr) 52px; }
+  .chart.week { --cols: minmax(0, 1fr) 76px 40px; }
+  .chart li, .chart .hd { display: grid; grid-template-columns: var(--cols); gap: 0 6px; align-items: baseline; padding: 4px 0; }
+  .chart .hd { color: var(--s); font-size: 15px; border-bottom: 2px solid var(--k); padding: 0 0 3px; margin-bottom: 4px; }
+  .chart .rank { font: 900 22px/1 var(--slab); }
+  .chart .name { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-weight: 600; font-size: 18px; }
+  .chart .name button { flex: 0 1 auto; }
+  .chart .name::after { content: ""; flex: 1 1 12px; min-width: 12px; border-bottom: 2px dotted color-mix(in srgb, var(--k) 55%, transparent); transform: translateY(-3px); }
+  .chart .by { grid-column: 2; color: var(--s); line-height: 1.15; }
+  .chart.week .by { grid-column: 1; }
+  .chart .r, th.r, td.r { text-align: right; }
+  .albums ol { columns: 2; column-gap: 34px; } .albums li { break-inside: avoid; }
+  .key { text-align: center; color: var(--s); font-size: 15.5px; margin: -18px auto 30px; text-wrap: balance; }
+
+  /* listening heatmap */
+  .hs { overflow-x: auto; scrollbar-width: thin; }
+  .ht { display: grid; gap: 2px; min-width: 100%; justify-content: center; grid-template-columns: auto repeat(var(--n), minmax(13px, 44px)) auto; }
+  .ht .hl, .ht .sd { line-height: .9; }
+  .ht .hl { font-size: 14px; color: var(--s); padding-right: 8px; display: flex; align-items: center; justify-content: flex-end;
+    position: sticky; left: 0; z-index: 1; background: var(--p); transition: background-color .35s; }
+  .ht button { aspect-ratio: 1; }
+  .ht button, .legend i, .week-grid button:enabled { background: color-mix(in srgb, var(--k) var(--v), var(--p)); }
+  .ht button:hover, .ht button:focus-visible { outline: 2px solid var(--k); outline-offset: 0; z-index: 1; }
+  .ht .tp { display: flex; align-items: flex-end; height: 46px; }
+  .ht :is(.tp, .sd) i { background: var(--k); opacity: .8; }
+  .ht .tp i { width: 100%; }
+  .ht .sd { display: flex; align-items: center; gap: 7px; font-size: 14px; color: var(--s); padding-left: 8px; }
+  .ht .sd i { height: 12px; flex: none; }
+  .ticks { position: relative; height: 20px; font-size: 14px; color: var(--s); }
+  .ticks i { position: absolute; top: 2px; font-style: normal; white-space: nowrap; }
+  .hf { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 20px; margin-top: 6px; font-weight: 600; }
+  .legend { display: flex; align-items: center; gap: 3px; color: var(--s); font-weight: 500; font-size: 15px; }
+  .legend i { width: 15px; height: 15px; }
+
+  /* bar charts */
+  .bars { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 0 8px; color: var(--s); font-size: 15px; }
+  .bars .y { display: flex; flex-direction: column; justify-content: space-between; text-align: right; line-height: 1; }
+  .bars svg { width: 100%; height: 130px; display: block; border-bottom: 2px solid var(--k); }
+  .bars rect { fill: var(--k); cursor: pointer; } .bars rect:hover { fill: var(--s); } .bars rect.top { fill: var(--up); }
+  .bars .ticks { grid-column: 2; font-size: 15px; }
+  .peak { position: relative; padding-top: 20px; }
+  .peak > div:first-child { position: absolute; left: 46px; right: 0; top: 0; height: 0; }
+  .peak > div:first-child span { position: absolute; transform: translateX(-50%); font-size: 14.5px; font-weight: 600; color: var(--up); white-space: nowrap; }
+  .picks { gap: 0 34px; margin-bottom: 12px; } .picks .range { margin: 0; }
+
+  /* habits */
+  .habits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 40px; text-align: center; margin-top: 24px; }
+  .habits h3 { font-size: 20px; }
+  .habits > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .habits .why { color: var(--s); font-size: 14.5px; line-height: 1.25; margin: 1px auto 11px; max-width: 46ch; text-wrap: balance; }
+  .habits .full { font-size: 18px; text-wrap: balance; } .habits .full > b { display: block; font-size: 20px; }
+  .habits b { font-weight: 600; } .habits li { padding: 3px 0; text-wrap: balance; }
+
+  /* tables */
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  th { position: relative; font-weight: 500; font-size: 15px; color: var(--s); text-align: left; border-bottom: 2px solid var(--k); padding: 0 10px 3px 0; }
+  th[aria-sort] { color: var(--k); font-weight: 600; }
+  td { padding: 5px 10px 5px 0; border-bottom: 1px dotted color-mix(in srgb, var(--k) 55%, transparent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  :is(th, td).r { padding-right: 0; } :is(th, td).gap { padding-left: 26px; }
+  /* the whole heading sorts, and it lines up with the values under it */
+  #plays th { padding: 0; } #plays th button { display: block; width: 100%; padding: 7px 14px 6px 0; } #plays th button:hover { color: var(--k); background: var(--f); }
+  #plays :is(td, th button) { padding-left: 14px; } #plays td:first-child, #plays th:first-child button { padding-left: 0; }
+  .grip { position: absolute; right: -6px; top: 0; bottom: 0; width: 12px; z-index: 1; cursor: col-resize; background: linear-gradient(color-mix(in srgb, var(--k) 40%, transparent) 0 0) center / 1px 100% no-repeat; }
+  .resizing, .resizing * { cursor: col-resize !important; user-select: none; }
+  .phone { display: none; }
+  .tools { gap: 8px; margin: 18px 0 10px; }
+  .tools form input { width: min(380px, 60vw); }
+  .tips { border: 1px solid; padding: 14px 18px; margin: 0 auto 14px; max-width: 720px; }
+  .tips dl { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 5px 14px; margin: 8px 0; } .tips dd { margin: 0; color: var(--s); }
+  .tips dt button { font-weight: 600; }
+  .pager { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 14px 0 30px; } .pager > :last-child { margin-left: auto; }
+
+  /* artists */
+  .artists { display: grid; grid-template-columns: 224px minmax(0, 1fr); gap: 34px; margin-bottom: 30px; }
+  .artists > div:first-child input { width: 100%; margin-bottom: 6px; }
+  .list { height: 600px; overflow-y: auto; scrollbar-width: thin; }
+  .list button { display: flex; justify-content: space-between; gap: 8px; width: 100%; padding: 5px 8px; }
+  .list button:hover { background: var(--f); }
+  .list [aria-pressed="true"] span { color: inherit; }
+  .artist-name { font-size: clamp(36px, 6vw, 56px); margin-bottom: 5px; text-wrap: balance; }
+  .tags { text-align: center; color: var(--s); margin-bottom: 12px; }
+  .acts { gap: 8px; margin: 18px 0 26px; } .acts .btn { padding: 4px 11px; }
+  .run { gap: 3px; margin: 8px 0 5px; }
+  .run span { width: 27px; height: 27px; display: grid; place-items: center; font-size: 15px; color: var(--s); }
+  .run .in { border: 1px solid color-mix(in srgb, var(--k) 45%, transparent); color: var(--k); font-weight: 600; }
+  .run .hi { background: color-mix(in srgb, var(--k) 13%, var(--p)); } .run .no1 { border-color: var(--k); }
+
+  /* taste, for you, compare */
+  .meter { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 0 12px; align-items: center; padding: 4px 0; }
+  .meter i { height: 12px; background: var(--k); display: block; }
+  .meter > :first-child { display: flex; min-width: 0; font-weight: 600; }
+  .week-grid { display: grid; grid-template-columns: 78px repeat(7, minmax(0, 1fr)); gap: 3px; font-size: 15px; }
+  .week-grid span { color: var(--s); text-align: center; align-self: center; padding: 2px 0; }
+  .week-grid button { min-height: 42px; padding: 5px 3px; text-align: center; overflow-wrap: anywhere; line-height: 1.1; }
+  .recs li { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 1px 8px; align-items: baseline; padding: 8px 0; border-bottom: 1px dotted color-mix(in srgb, var(--k) 55%, transparent); }
+  .recs .rank { font: 900 21px/1 var(--slab); } .recs .sub2 { grid-column: 2 / -1; color: var(--s); }
+  .recs .btns { grid-column: 2 / -1; display: flex; gap: 6px; margin-top: 5px; } .recs .btn { padding: 2px 9px; font-size: 15px; }
+  .chips { gap: 6px; } .chips button { border: 1px solid; padding: 3px 10px; }
+  /* shared: a centered wrapping row, and ink and paper swapped */
+  .nav, .range, .picks, .tools, .acts, .run, .chips { display: flex; flex-wrap: wrap; justify-content: center; }
+  form > button:hover, .btn:hover:not(:disabled), .btn[aria-pressed="true"], .band, .nav [aria-current], .chips button:hover, .run .no1,
+  .list [aria-pressed="true"], .list [aria-pressed="true"]:hover { background: var(--k); color: var(--p); }
+  .big { font: 900 84px/1 var(--slab); text-align: center; }
+
+  /* home */
+  .home { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 440px); gap: 20px 44px; align-items: center; padding: 32px 0 40px; }
+  .home p { margin-bottom: 13px; max-width: 54ch; } .home .lead { font-size: 23px; line-height: 1.25; font-weight: 600; }
+  .home form { justify-content: center; margin-top: 22px; } .home form input { width: 210px; padding: 9px 12px; } .home form button { padding: 9px 18px; }
+  .home .hint { color: var(--s); font-size: 15.5px; margin: 12px auto 0; text-align: center; max-width: 42ch; }
+
+  footer { border-top: 4px solid var(--k); padding-top: 9px; text-align: center; color: var(--s); font-size: 15.5px; text-wrap: balance; }
+  dialog { background: var(--p); color: var(--k); border: 4px solid var(--k); padding: 22px 26px; width: min(540px, calc(100vw - 32px)); max-height: 80vh; overflow-y: auto; }
+  dialog::backdrop { background: rgb(0 0 0 / .45); }
+  dialog .x { float: right; } dialog h2 { clear: both; padding-top: 6px; }
+
+  @media (max-width: 660px) {
+    body { padding: 12px 14px 24px; }
+    .mast { gap: 12px; justify-items: center; } .mast h1 { grid-column: 1; font-size: min(92px, 22vw); } .mast form { grid-column: 1; justify-self: center; }
+    .mast, .one, .pair, .habits, .artists, .home { grid-template-columns: minmax(0, 1fr); }
+    .nav { gap: 2px 18px; font-size: 18px; } .nav button, .range button { padding-top: 8px; padding-bottom: 8px; }
+    .one { padding: 14px 8px; gap: 12px; } .one .deck { width: 190px; margin: 0 auto; }
+    .tags button { padding: 5px 0; }
+    .chart li { padding: 6px 0; } .chart .name button, .meter button, .count button, td button { padding: 6px 0; margin: -6px 0; }
+    .albums ol { columns: 1; } .chart.week + .chart.week { margin-top: 20px; }
+    .key { margin-top: -14px; }
+    .ht { grid-template-columns: auto repeat(var(--n), minmax(22px, 44px)) auto; }
+    .list { height: 230px; } .story { font-size: 18.5px; } .run span { width: 25px; height: 25px; font-size: 14px; }
+    .week-grid { font-size: 12.5px; grid-template-columns: 56px repeat(7, minmax(0, 1fr)); }
+    .meter { grid-template-columns: 108px minmax(0, 1fr) auto; }
+    .wide, .grip, .ticks i:nth-child(even) { display: none; } .time, .phone { display: block; } .phone { color: var(--s); } col[data-col="listened_at"] { width: 31% !important; } col[data-col="track_name"] { width: 69% !important; }
+    .tips dl { grid-template-columns: auto 1fr; } .more, .recs .btn, .acts .btn { padding-top: 7px; padding-bottom: 7px; }
+    .big { font-size: 68px; }
   }
-  @media (max-width: 760px) {
-    #landing:not([hidden]) { grid-template-columns: minmax(0, 1fr); gap: 28px; padding-top: 28px; }
-    main:has(#landing:not([hidden])) .logo { margin-bottom: 24px; }
-    .record-scene { height: 160px; aspect-ratio: auto; margin-bottom: 20px; overflow: hidden; }
-    .record { width: 160px; }
-    main:has(#landing:not([hidden])) footer { margin-top: 36px; }
-  }
-
-  /* scroll containers that slide sideways on a narrow screen, never scrolled by
-     the bar itself. macos with a mouse attached reserves layout space for a
-     permanent bar, which on the tab strip is a stray vertical line and under the
-     heatmap is a grey slab eating a row of cells. wheel, trackpad and touch all
-     still work.
-     overflow-y:hidden on the tab strip matters: with overflow-x:auto and
-     overflow-y left at visible, css promotes the y axis to auto too, which is
-     where that vertical bar came from in the first place. */
-  nav.tabs, .hm-scroll, .scroll { scrollbar-width: none; }
-  nav.tabs::-webkit-scrollbar, .hm-scroll::-webkit-scrollbar,
-  .scroll::-webkit-scrollbar { display: none; }
-
-  /* tabs */
-  nav.tabs { display: flex; gap: 24px; overflow-x: auto; overflow-y: hidden;
-             border-bottom: 1px solid var(--line); margin: 20px 0 28px; }
-  nav.tabs button { background: none; color: var(--muted); border: 0; border-radius: 0; padding: 12px 1px;
-                    font-weight: 600; font-size: 14px; white-space: nowrap;
-                    border-bottom: 2px solid transparent; margin-bottom: -1px; }
-  nav.tabs button:hover { color: var(--ink); }
-  nav.tabs button.active { color: var(--ink); border-bottom-color: var(--accent); }
-
-  /* minmax(0,1fr), never a bare auto/1fr track: an auto column sizes to
-     max-content, so the longest unwrapped .note line below would set the width
-     of every panel and shove the page past the viewport. Same reason on every
-     grid in this file. */
-  .panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; }
-  .panel[hidden] { display: none; }
-  section.block > .head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 15px; flex-wrap: wrap; }
-  .head h3 { font-family: var(--display); font-weight: 600; font-size: 21px; letter-spacing: -.2px; }
-  .head .cap { color: var(--muted); font-size: 13px; }
-  /* margin-left:auto shoves the range picker out to the edge of the head row */
-  .ranges { margin-left: auto; display: flex; gap: 4px; }
-  .ranges button { background: none; color: var(--muted); font-size: 12px; cursor: pointer;
-    border: 1px solid var(--line); border-radius: 5px; padding: 3px 8px; line-height: 1.5; }
-  .ranges button:hover { color: var(--ink); border-color: var(--muted); }
-  .ranges button.active { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
-  .note { color: var(--muted); font-size: 12.5px; margin-top: 12px; }
-  .subh { font-size: 12px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); margin-bottom: 10px; }
-
-  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 26px; }
-  .stat .n { font-family: var(--display); font-size: 42px; font-weight: 600; line-height: 1; }
-  .stat .l { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; margin-top: 7px; }
-  /* the live half of a tile: the lifetime number above never changes, this does. */
-  .stat .s { font-size: 12.5px; color: var(--ink-2); margin-top: 5px; }
-  .download { margin-left: auto; text-decoration: none; font-size: 13px; }
-  .top-list { list-style: none; padding: 0; grid-auto-rows: 72px; max-height: 360px;
-    overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
-  .top-list .t { min-width: 0; }
-  .top-list .top-name, .top-list .by { display: flex; align-items: baseline; gap: .25em; white-space: nowrap; }
-  .top-list .most-played { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-  /* bar chart */
-  .chart { display: flex; align-items: flex-end; gap: 7px; height: 200px; padding-top: 22px; }
-  .chart .col { flex: 1; height: 100%; display: flex; align-items: flex-end; justify-content: center; cursor: pointer; }
-  .chart .bar { width: 62%; max-width: 42px; background: var(--accent); border-radius: 3px 3px 0 0;
-                min-height: 3px; position: relative; opacity: .88; transition: opacity .12s; }
-  .chart .col:hover .bar { opacity: 1; }
-  .chart .bar .v { position: absolute; top: -18px; left: 50%; transform: translateX(-50%);
-                   font-size: 11px; color: var(--ink-2); white-space: nowrap; }
-  #hbars .bar { background: var(--accent-2); }
-  .xlabels { display: flex; gap: 7px; margin-top: 9px; }
-  /* min-width:0 or the labels won't shrink past their longest word and drag
-     the page wider than the screen. bars above shrink either way. */
-  .xlabels span { flex: 1; min-width: 0; text-align: center; font-size: 11px; color: var(--muted); }
-
-  /* calendar heatmap. x = one real date per column, y = part of day. --hc is
-     set per render: cells grow to fill the width on a short history, cap on a
-     long one and the strip scrolls instead. */
-  .hm { display: flex; gap: 8px; font-size: 10px; color: var(--muted); --hc: 13px; }
-  .hm-rowlabels { display: flex; flex-direction: column; gap: 3px; flex: none; width: 58px; padding-top: 16px; }
-  .hm-rowlabels span { height: var(--hc); line-height: var(--hc); white-space: nowrap; text-align: right; }
-  .hm-scroll { overflow-x: auto; overflow-y: hidden; flex: 1; scroll-behavior: smooth; }
-  /* the strip pins to today on draw, so the oldest months start out scrolled off
-     the left edge. these are the only way back now the scrollbar is hidden, and
-     they only render when the strip actually overflows. */
-  .hm-arrow { flex: none; align-self: stretch; width: 20px; margin-top: 16px;
-    background: none; border: 1px solid var(--line); border-radius: 6px;
-    color: var(--muted); font-size: 13px; line-height: 1; padding: 0; cursor: pointer; }
-  .hm-arrow:hover { color: var(--ink); border-color: var(--muted); }
-  .hm-arrow:disabled { opacity: .3; cursor: default; }
-  .hm-months { display: flex; gap: 3px; height: 16px; }
-  /* one span per day column at exactly the column's width, so a label sits over
-     the first day of its month. Sized to content it collapsed empty spans to 0
-     and the ruler drifted further off the grid with every month. The name is
-     wider than one cell and is allowed to overflow to the right, into the empty
-     spans that follow it. */
-  .hm-months span { flex: none; width: var(--hc); white-space: nowrap; }
-  .hm-days { display: flex; gap: 3px; }
-  .hm-col { display: flex; flex-direction: column; gap: 3px; flex: none; }
-  .hm-cell { width: var(--hc); height: var(--hc); border-radius: 2px; border: 0; padding: 0;
-    background: var(--chip); cursor: pointer; }
-  /* five steps, like a contributions graph. a continuous opacity ramp makes
-     neighbouring days impossible to tell apart. */
-  .hm-cell[data-lvl="1"] { background: color-mix(in srgb, var(--accent) 25%, transparent); }
-  .hm-cell[data-lvl="2"] { background: color-mix(in srgb, var(--accent) 48%, transparent); }
-  .hm-cell[data-lvl="3"] { background: color-mix(in srgb, var(--accent) 72%, transparent); }
-  .hm-cell[data-lvl="4"] { background: var(--accent); }
-  .hm-cell:hover { outline: 2px solid var(--ink); outline-offset: 1px; }
-  /* genre clock: same grid mechanics, --accent-2 so it reads as the genre
-     colour (same as the meters under Genres), never as a second play count. */
-  .gm { display: grid; grid-template-columns: 58px repeat(7, minmax(0, 1fr)); gap: 3px; align-items: stretch; }
-  .gm .lbl { font-size: 11px; color: var(--muted); align-self: center; }
-  .gm .hd { font-size: 11px; color: var(--muted); text-align: center; padding-bottom: 2px; }
-  .gm-cell { border: 0; border-radius: 3px; padding: 6px 4px; min-height: 46px; cursor: pointer;
-    display: flex; align-items: center; justify-content: center; text-align: center;
-    font-size: 11px; line-height: 1.25; color: var(--ink); overflow: hidden;
-    background: color-mix(in srgb, var(--accent-2) 10%, transparent); }
-  .gm-cell[data-lvl="1"] { background: color-mix(in srgb, var(--accent-2) 28%, transparent); }
-  .gm-cell[data-lvl="2"] { background: color-mix(in srgb, var(--accent-2) 52%, transparent); }
-  .gm-cell[data-lvl="3"] { background: color-mix(in srgb, var(--accent-2) 76%, transparent); }
-  :root[data-theme="dark"] .gm-cell[data-lvl="3"] { color: var(--on-accent); }
-  .gm-cell[data-lvl="4"] { background: var(--accent-2); color: var(--on-accent); }
-  .gm-cell:hover { outline: 2px solid var(--ink); outline-offset: 1px; }
-  .gm-cell[data-lvl="0"] { cursor: default; color: var(--muted); }
-  .gm-cell[data-lvl="0"]:hover { outline: 0; }
-  /* 52px, not 40: "afternoon" has to fit on one line or it breaks mid-word */
-  @media (max-width: 620px) { .gm-cell { font-size: 11px; min-height: 40px; }
-    .gm { grid-template-columns: 52px repeat(7, minmax(0, 1fr)); } .gm .lbl { font-size: 11px; } }
-  .hm-cell[data-lvl="0"] { cursor: default; }
-  .hm-cell[data-lvl="0"]:hover { outline: 0; }
-  /* own tooltip, because native title= sits there for ~1s first */
-  .hm-tip { position: fixed; z-index: 40; pointer-events: none; opacity: 0;
-    background: var(--ink); color: var(--bg); font-size: 12px; font-weight: 500;
-    padding: 5px 9px; border-radius: 6px; white-space: nowrap;
-    transform: translate(-50%, calc(-100% - 8px)); box-shadow: 0 4px 14px rgba(9,0,44,.3);
-    transition: opacity .07s; }
-  .hm-tip.on { opacity: 1; }
-  .hm-legend { display: flex; align-items: center; gap: 4px; margin-top: 10px; font-size: 11px; color: var(--muted); }
-  .hm-legend i { width: 13px; height: 13px; border-radius: 2px; background: var(--chip); display: inline-block; }
-  .hm-legend i[data-lvl="1"] { background: color-mix(in srgb, var(--accent) 25%, transparent); }
-  .hm-legend i[data-lvl="2"] { background: color-mix(in srgb, var(--accent) 48%, transparent); }
-  .hm-legend i[data-lvl="3"] { background: color-mix(in srgb, var(--accent) 72%, transparent); }
-  .hm-legend i[data-lvl="4"] { background: var(--accent); }
-
-  /* ranked meters */
-  .ranked { display: grid; grid-template-columns: minmax(0, 1fr); gap: 11px; }
-  .ranked .row { display: grid; grid-template-columns: minmax(96px, 176px) minmax(0, 1fr) auto; align-items: center; gap: 14px; }
-  .ranked .k { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ranked .meter { height: 8px; background: var(--chip); border-radius: 5px; overflow: hidden; }
-  .ranked .meter > span { display: block; height: 100%; background: var(--accent); border-radius: 5px; }
-  #genres .meter > span { background: var(--accent-2); }
-  .ranked .v { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
-
-  .artist, .genre, .most-played { background: none; border: 0; padding: 0; color: inherit; font: inherit;
-                    cursor: pointer; text-align: left; border-bottom: 1px solid transparent; }
-  .artist:hover, .genre:hover, .most-played:hover { border-bottom-color: var(--accent); color: var(--accent); }
-  .tlink, .alink { color: inherit; text-decoration: none; border-bottom: 1px solid var(--line); }
-  .tlink:hover, .alink:hover { border-bottom-color: var(--accent); color: var(--accent); }
-
-  /* for you */
-  .reclist { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
-  .rec { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 16px; padding: 15px 0;
-         border-top: 1px solid var(--line); align-items: start; }
-  .rec:first-child { border-top: 0; }
-  .rec .rk { font-family: var(--display); font-size: 20px; color: var(--muted); line-height: 1.3; }
-  .rec .name { font-size: 18px; font-weight: 600; }
-  .rec .match { display: flex; align-items: center; gap: 10px; margin: 8px 0 2px; }
-  .rec .match .meter { flex: 0 0 120px; height: 6px; background: var(--chip); border-radius: 4px; overflow: hidden; }
-  .rec .match .meter > span { display: block; height: 100%; background: var(--accent); }
-  .rec .match .pct { font-size: 12px; color: var(--muted); }
-  .rec .gw { font-size: 13.5px; color: var(--ink-2); margin-top: 6px; }
-  .rec .gw b { color: var(--muted); font-weight: 500; }
-  .rec .recby { font-size: 13.5px; color: var(--muted); margin-top: 4px; }
-
-  /* the seed box is a control for the panel, not the page's main search, so it
-     sits quieter than the masthead one and stretches to the column */
-  .seedform { margin-bottom: 2px; }
-  .seedform input { flex: 1; min-width: 0; font-size: 14px; padding: 7px 11px; }
-  .seedform button { padding: 7px 14px; font-size: 14px; }
-
-  /* feedback controls: same quiet outline as the range pickers, so they read as
-     controls rather than as part of the recommendation */
-  .fb { display: flex; gap: 6px; margin-top: 9px; flex-wrap: wrap; }
-  .fb button { background: none; color: var(--muted); font-size: 12px; cursor: pointer;
-    border: 1px solid var(--line); border-radius: 5px; padding: 3px 9px; line-height: 1.5; }
-  .fb button:hover { color: var(--ink); border-color: var(--muted); }
-  .fb button.on { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
-  .fb .done { color: var(--muted); font-size: 12px; align-self: center; }
-  /* the tuning list: what the recommender has been told, and the only way back */
-  .tune { display: flex; flex-wrap: wrap; gap: 7px; }
-  .tune span { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px;
-    background: var(--chip); border: 1px solid var(--line); border-radius: 999px; padding: 3px 5px 3px 12px; }
-  .tune span b { font-weight: 600; color: var(--muted); font-size: 11px;
-    text-transform: uppercase; letter-spacing: .4px; }
-  .tune button { background: none; border: 0; color: var(--muted); font-size: 15px;
-    line-height: 1; padding: 0 5px; cursor: pointer; border-radius: 999px; }
-  .tune button:hover { color: var(--accent); }
-  .tracklist { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .tracklist .t { padding: 11px 0; border-top: 1px solid var(--line); font-size: 16px; }
-  .tracklist .t:first-child { border-top: 0; }
-  .tracklist .t .by { color: var(--muted); font-size: 13.5px; margin-top: 2px; }
-
-  .cols2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 34px; }
-  .cols3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 34px; }
-  .rec-controls { padding-bottom: 18px; }
-  @media (min-width: 721px) {
-    .cols2.recommendations { row-gap: 0; }
-    .recommendations > .block { display: grid; grid-template-rows: subgrid; grid-row: span 4; }
-    .recommendations > .block > .head { grid-row: 2; }
-    .recommendations .reclist { grid-row: 3; align-self: start; }
-  }
-  @media (max-width: 720px) { .cols2, .cols3 { grid-template-columns: minmax(0, 1fr); } }
-
-  /* tables (fixed layout so sorting can't reflow widths) */
-  .scroll { overflow-x: auto; }
-  table.tbl { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 14px; }
-  table.tbl th, table.tbl td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line);
-                               overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  table.tbl th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .5px;
-    position: relative; }
-  table.tbl th.sortable { cursor: pointer; }
-  table.tbl th.sortable:hover { color: var(--ink); }
-  /* draggable column edge, sitting over the cell's right border. faint grip
-     line so it's findable without shouting, accent on hover. */
-  .col-resize { position: absolute; top: 0; right: -4px; width: 9px; height: 100%; cursor: col-resize; z-index: 2; }
-  .col-resize::after { content: ""; position: absolute; top: 25%; bottom: 25%; left: 4px; width: 2px;
-    border-radius: 2px; background: var(--line); transition: background .12s; }
-  .col-resize:hover::after { background: var(--accent); top: 0; bottom: 0; }
-  body.col-resizing { cursor: col-resize; user-select: none; }
-  body.col-resizing table.tbl tbody tr:hover { background: none; }
-  table.tbl tbody tr:hover { background: var(--chip); }
-  .filterbar { font-size: 13px; color: var(--muted); margin-bottom: 12px; }
-  .filterbar button { background: none; color: var(--accent); border: 0; padding: 0 0 0 8px; font-weight: 600; }
-  .pager { display: flex; gap: 8px; align-items: center; margin-top: 16px; font-size: 13px; flex-wrap: wrap; }
-  .pager button { background: var(--bg-2); color: var(--ink); border: 1px solid var(--line); }
-  .pager .pagesize { padding: 2px 9px; margin-left: 2px; }
-  .pager .pagesize[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-
-  .sub { color: var(--muted); }
-  .crow { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
-  .crow:last-child { border-bottom: 0; }
-  .crow .v { color: var(--muted); white-space: nowrap; }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-  .chip { background: var(--chip); border: 1px solid var(--line); border-radius: 999px; padding: 3px 11px; font-size: 12px; color: var(--ink-2); }
-  .bignum { font-family: var(--display); font-size: 54px; font-weight: 600; line-height: 1; color: var(--accent); }
-
-  footer { margin-top: 46px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--muted);
-           font-size: 13px; display: flex; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
-  footer a { color: var(--ink-2); text-decoration: none; border-bottom: 1px solid var(--line); }
-  /* search tips on demand rather than permanent chrome. hover or keyboard
-     focus, so it's reachable without a mouse. */
-  .tips { position: relative; }
-  .tips-btn { background: none; border: 0; padding: 0; color: var(--ink-2); font: inherit; font-weight: 400;
-    cursor: help; border-bottom: 1px dotted var(--line); border-radius: 0; }
-  .tips-btn:hover { color: var(--accent); border-bottom-color: var(--accent); }
-  .tips-pop { position: absolute; left: 0; top: calc(100% + 10px); z-index: 20;
-    width: min(440px, 88vw); padding: 14px 16px; background: var(--bg-2); color: var(--ink-2);
-    border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 34px rgba(9,0,44,.18);
-    font-size: 12.5px; line-height: 1.5; opacity: 0; visibility: hidden; transform: translateY(-4px);
-    transition: opacity .13s, transform .13s, visibility .13s; }
-  .tips:hover .tips-pop, .tips:focus-within .tips-pop { opacity: 1; visibility: visible; transform: translateY(0); }
-  .tips-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 12px; align-items: baseline;
-    margin: 9px 0; }
-  .tips-grid em { font-style: normal; color: var(--muted); }
-  .tips-pop code { background: var(--chip); color: var(--ink); border-radius: 3px; padding: 1px 5px;
-    font-size: 12px; white-space: nowrap; }
-
-  /* modal */
-  .modal { position: fixed; inset: 0; background: rgba(9,0,44,.55); display: flex; align-items: center;
-           justify-content: center; padding: 22px; z-index: 20; }
-  .modal[hidden] { display: none; }
-  .modal-card { background: var(--bg-2); border: 1px solid var(--line); border-radius: 14px; max-width: 480px;
-                width: 100%; max-height: 84vh; overflow: auto; padding: 24px; position: relative; }
-  .modal-x { position: absolute; top: 12px; right: 12px; background: none; color: var(--muted); font-size: 22px; padding: 0 6px; }
-  .modal h3 { font-family: var(--display); font-size: 26px; font-weight: 600; padding-right: 30px; }
-  .modal .plays { color: var(--muted); font-size: 13.5px; margin-top: 4px; }
-  .modal h4 { font-size: 12px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); margin: 20px 0 10px; }
-  .modal ol { padding-left: 22px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; font-size: 15px; }
-  .modal .lfm { display: inline-block; margin-top: 20px; color: var(--accent); text-decoration: none; font-weight: 600; font-size: 14px; }
-
-  /* phones. same layout, not a second UI - most of it already collapses on
-     its own (tabs and heatmap strip scroll, .stats auto-fits, footer wraps).
-     these are the spots where it doesn't. */
-  @media (max-width: 620px) {
-    body { padding: 0 14px 44px; overflow-wrap: break-word; }
-    nav.tabs { gap: 18px; }
-
-    /* a six-figure play count is one unbreakable word and a grid item won't
-       shrink below it, so at 42px it stretches the column and the page. */
-    .stat .n { font-size: 34px; }
-
-    /* masthead stacks: logo, then full-width search with the toggle beside it.
-       sync pill gets its own line so it can't squeeze them. */
-    .mast-r { width: 100%; flex-wrap: wrap; }
-    form.search { flex: 1; flex-wrap: wrap; }
-    form.search input { flex: 1; min-width: 0; }
-    #status:not(:empty) { order: 1; flex-basis: 100%; }
-
-    /* the popover is 88vw anchored to this span's left edge, so anywhere
-       mid-row it hangs off screen - and being absolute it widens the page even
-       while hidden. own line, so left:0 actually means left:0. */
-    .tips { flex-basis: 100%; }
-
-    /* 12 dates won't fit legibly, so show every other one. counted from the end
-       so the newest week survives whatever the history length. hidden spans
-       keep their flex slot, so labels stay over their bars. */
-    .xlabels span:nth-last-child(even) { visibility: hidden; }
-
-    /* table-layout:fixed obeys width:100%, so .scroll never actually scrolls
-       and every column ellipsises to nothing. a floor makes it scroll. */
-    table.tbl { min-width: 600px; }
-    .col-resize { display: none; }   /* mousedown only, dead weight on touch */
-
-    .ranked .row { grid-template-columns: minmax(72px, 40%) minmax(0, 1fr) auto; gap: 10px; }
-    .modal { padding: 12px; }
-    .modal-card { padding: 20px; }
-  }
+  @media (prefers-reduced-motion: reduce) { .record::before, .arm, .dot, .ii::after { animation: none !important; } body, .band, .ht .hl { transition: none; } }
 </style>
 </head>
 <body>
-<main>
-  <header class="mast">
-    <div class="mast-top">
-      <h1 class="logo">Rotation</h1>
-      <div class="mast-r">
-        <form class="search" id="form">
-          <input id="user" placeholder="Last.fm username" aria-label="Last.fm username" required>
-          <button>Load</button>
-        </form>
-        <span id="status" role="status" aria-live="polite"></span>
-        <button type="button" class="iconbtn" id="theme-toggle" aria-label="toggle light or dark">☾</button>
-      </div>
+<div class="sheet">
+  <header>
+    <div class="mast">
+      <h1 aria-label="Rotation"><a class="home-link" href="#" aria-label="Rotation home">Rotat</a><span class="ii"><a class="home-link" href="#" tabindex="-1" aria-hidden="true">&#305;</a><button type="button" class="dot" id="dot" aria-label="Change colors"></button></span><a class="home-link" href="#" tabindex="-1" aria-hidden="true">on</a></h1>
+      <form class="load" id="load-top" hidden>
+        <input name="user" placeholder="Last.fm username" aria-label="Last.fm username" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+        <button>Load</button>
+      </form>
     </div>
-    <div class="viewing" id="viewing" hidden></div>
-    <div class="rule"></div>
+    <div class="band" id="band">Personal music charts from your Last.fm history</div>
+    <nav class="nav" id="nav" aria-label="Sections" hidden></nav>
+    <div class="status" id="status" role="status" aria-live="polite"></div>
   </header>
 
-  <section id="landing">
-    <div class="landing-copy">
-      <p class="landing-intro">I wanted access to more history and analytics from the music I listened to. I built Rotation to solve that problem.</p>
-      <p>To start, log in or sign up at <a href="https://www.last.fm/join" target="_blank" rel="noopener">last.fm</a> and connect to whatever services you stream on. Everything you play after that gets tracked, letting you explore your full history, streaks, genres, trends, binges, taste shifts, and more.</p>
-      <p>This app works through Last.fm to consolidate all your streams across a single usable API. Sign up, connect your accounts, and the app does the rest.</p>
-      <p class="landing-note">Note that data collection only starts once you sign up and connect your accounts, so anything you played before that is invisible to the application.</p>
-    </div>
-    <div class="landing-listen">
-      <div class="record-scene">
-        <div class="record" aria-hidden="true"></div>
+  <main>
+    <div class="home" id="home">
+      <div>
+        <p class="lead">I wanted access to more history and analytics from the music I listened to. I built Rotation to solve that problem.</p>
+        <p>To start, log in or sign up at <a href="https://www.last.fm/join" target="_blank" rel="noopener">last.fm</a> and connect to whatever services you stream on. Everything you play after that gets tracked, letting you explore your full history, streaks, genres, trends, binges, taste shifts, and more.</p>
+        <p>This app works through Last.fm to consolidate all your streams across a single usable API. Sign up, connect your accounts, and the app does the rest.</p>
+        <p class="soft">Note that data collection only starts once you sign up and connect your accounts, so anything you played before that is invisible to the application.</p>
       </div>
-      <div id="landing-controls"></div>
-      <p class="hint">Enter your Last.fm username above to view your analytics. If this is your first time using Rotation, it may take a few minutes to sync all your Last.fm streams.</p>
-    </div>
-  </section>
-
-  <div id="app" hidden>
-    <nav class="tabs" id="tabs">
-      <button data-tab="overview" class="active">Overview</button>
-      <button data-tab="scrobbles" title="Your full play history: searchable and filterable by artist, track, album, year, month, weekday and part of day">Scrobbles</button>
-      <button data-tab="taste">Taste</button>
-      <button data-tab="trends">Trends</button>
-      <button data-tab="foryou">For you</button>
-      <button data-tab="compare">Compare</button>
-    </nav>
-
-    <section class="panel" data-panel="overview">
-      <div class="stats">
-        <div class="stat"><div class="n" id="t-plays"></div><div class="l">total plays</div></div>
-        <div class="stat"><div class="n" id="t-hours"></div><div class="l">hours listened</div></div>
-        <div class="stat"><div class="n" id="t-streak"></div><div class="l">longest streak (days)</div><div class="s" id="s-streak"></div></div>
-        <div class="stat"><div class="n" id="t-artists"></div><div class="l">artists played</div><div class="s" id="s-artists"></div></div>
-      </div>
-      <section class="block">
-        <div class="head"><h3>Plays</h3><span class="cap" id="bars-cap"></span>
-          <div class="ranges" data-periods="report"></div></div>
-        <div class="chart" id="bars"></div>
-        <div class="xlabels" id="bar-labels"></div>
-        <div class="note" id="bars-note"></div>
-      </section>
-      <section class="block">
-        <div class="head"><h3>Listening clock</h3><span class="cap" id="clock-cap">by day &amp; part of day</span>
-          <div class="ranges" data-ranges="clock"></div></div>
-        <div class="clock" id="clock"></div>
-        <div class="sub" style="margin-top:10px">A heatmap of your listening history over the range above. Each column is a day. Click any block to see those plays in Scrobbles.</div>
-      </section>
-      <section class="block">
-        <div class="head"><h3>Genre routine</h3><span class="cap">what a typical week sounds like</span>
-          <div class="ranges" data-ranges="routine"></div></div>
-        <div id="genre-clock"></div>
-        <div class="sub" style="margin-top:10px">Click any block to see those plays in Scrobbles.</div>
-        <div class="note">Your most listened to genre tags by day and time, over the range above. Tags are user defined but filtered for relevance.</div>
-      </section>
-    </section>
-
-    <section class="panel" data-panel="trends" hidden>
-      <section class="block">
-        <div class="head"><h3>Listening hours</h3><span class="cap" id="hbars-cap"></span>
-          <div class="ranges" data-periods="hours"></div></div>
-        <div class="chart" id="hbars"></div>
-        <div class="xlabels" id="hbar-labels"></div>
-        <div class="note" id="hbars-note"></div>
-      </section>
-      <section class="block">
-        <div class="head"><h3>Most played</h3>
-          <div class="ranges" data-ranges="highlights" aria-label="Most played period"></div></div>
-        <div class="cols3">
-          <div><div class="subh">Tracks</div><ul class="tracklist top-list" id="top-tracks" tabindex="0"></ul></div>
-          <div><div class="subh">Artists</div><ul class="tracklist top-list" id="top-artists" tabindex="0"></ul></div>
-          <div><div class="subh">Albums</div><ul class="tracklist top-list" id="top-albums" tabindex="0"></ul></div>
-        </div>
-      </section>
-      <section class="block">
-        <div class="head"><h3>Month by month</h3><span class="cap">plays, discoveries, hours and top genre</span></div>
-        <div class="scroll"><table class="tbl" id="summary"></table></div>
-        <div class="note">Genres come from Last.fm's community tags, so they reflect how listeners describe an artist, not an official classification.</div>
-      </section>
-      <section class="block">
-        <div class="head"><h3>On repeat</h3><span class="cap">played hard inside a seven-day stretch</span>
-          <div class="ranges" data-ranges="binges"></div></div>
-        <div class="cols2">
-          <div><div class="subh">Tracks</div><ul class="tracklist" id="song-binges"></ul></div>
-          <div><div class="subh">Albums</div><ul class="tracklist" id="binges"></ul></div>
-        </div>
-      </section>
-    </section>
-
-    <section class="panel" data-panel="taste" hidden>
-      <section class="block">
-        <div class="head"><h3>Genres</h3><span class="cap">click one to see its tracks</span>
-          <div class="ranges" data-ranges="genres"></div></div>
-        <div class="ranked" id="genres"></div>
-        <div class="note">Genres come from Last.fm's community tags, so they reflect how listeners describe an artist, not an official classification.</div>
-      </section>
-      <section class="block">
-        <div class="head"><h3>Heavy rotation</h3><span class="cap">artists with 5+ plays</span>
-          <div class="ranges" data-ranges="loyalty"></div></div>
-        <div class="ranked" id="loyalty"></div>
-        <div class="note">How often you come back to an artist inside the range above. Full bar = in rotation throughout. Short bar = a couple of sessions, then nothing. Needs five plays to appear.</div>
-      </section>
-    </section>
-
-    <section class="panel" data-panel="foryou" hidden>
-      <div class="cols2 recommendations">
-        <section class="block">
-          <div class="rec-controls">
-            <form class="search seedform" id="seed-form">
-              <input id="seed-input" list="seed-list" autocomplete="off"
-                     placeholder="add an artist you want more like">
-              <datalist id="seed-list"></datalist>
-              <button>Add</button>
-            </form>
-            <div class="note" style="margin-top:8px">Type any artist, or pick one you've played from the suggestions.</div>
-          </div>
-          <div class="head"><h3>Artists to explore</h3></div>
-          <div class="reclist" id="recs"></div>
-          <div class="note">Rate one and the next rebuild takes it into account. "More like this" also sends us looking for artists similar to it.</div>
-        </section>
-        <section class="block">
-          <div class="head"><h3>From your favourites</h3><span class="cap">popular tracks you haven't played</span></div>
-          <div class="reclist" id="deepcuts"></div>
-        </section>
-      </div>
-      <section class="block" id="tune-block" hidden>
-        <div class="head"><h3>Tuning</h3><span class="cap">what you've told the recommender</span></div>
-        <div class="tune" id="tune"></div>
-        <div class="note">Removing one puts that artist back to being judged on your plays alone. Lists rebuild on a schedule, so changes show up on the next pass.</div>
-      </section>
-    </section>
-
-    <section class="panel" data-panel="compare" hidden>
-      <section class="block">
-        <div class="head"><h3>Compare taste</h3></div>
-        <form class="search" id="compat-form">
-          <input id="other" placeholder="another Last.fm username">
-          <button>Compare</button>
+      <div>
+        <div class="deck"></div>
+        <form class="load">
+          <input name="user" placeholder="Last.fm username" aria-label="Last.fm username" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+          <button>Load</button>
         </form>
-        <div class="note">Enter any Last.fm username. If they're new, they'll be pulled in first (that can take a moment).</div>
-        <div id="compat" style="margin-top:20px"></div>
-      </section>
-    </section>
+        <p class="hint">Enter your Last.fm username above to view your analytics. If this is your first time using Rotation, it may take a few minutes to sync all your Last.fm streams.</p>
+      </div>
+    </div>
+    <div id="view" hidden></div>
+  </main>
 
-    <section class="panel" data-panel="scrobbles" hidden>
-      <section class="block">
-        <div class="head"><h3>Scrobbles</h3><a class="iconbtn download" id="export-csv" download>Download CSV</a></div>
-        <div class="sub" style="margin-bottom:14px">Download all stored plays, regardless of search, with timestamp, title, artist and album. Timestamps are in UTC. CSV opens in Excel.</div>
-        <form class="search" id="scrob-form">
-          <input id="scrob-search" placeholder="search, or filter with artist: year: month: day: part:">
-          <button>Search</button>
-          <span class="tips">
-            <button type="button" class="tips-btn" aria-describedby="tips-pop">search tips</button>
-            <span class="tips-pop" id="tips-pop" role="tooltip">
-              Plain text matches artist or track. Narrow with filters:
-              <span class="tips-grid">
-                <code>artist:Logic</code><em>an artist</em>
-                <code>track:Alright</code><em>a track title</em>
-                <code>album:Nostalgia</code><em>an album</em>
-                <code>year:2026</code><em>a calendar year</em>
-                <code>month:january</code><em>a month, any year (or jan, or 1)</em>
-                <code>date:2026-07-15</code><em>one day (ISO)</em>
-                <code>day:friday</code><em>a weekday, every week (or fri)</em>
-                <code>part:night</code><em>night / morning / afternoon / evening</em>
-              </span>
-              Combine freely, and quote values with spaces: <code>artist:"Tyler, the Creator"</code>.
-              Tip: click a bar or a heatmap block to jump here pre-filtered.
-            </span>
-          </span>
-        </form>
-        <div class="filterbar" id="scrob-filter" hidden></div>
-        <div class="scroll" style="margin-top:14px"><table class="tbl" id="scrobbles"></table></div>
-        <div class="pager">
-          <button id="prev" type="button">Prev</button>
-          <button id="next" type="button">Next</button>
-          <span class="sub" id="scrob-range"></span>
-          <span class="sub" style="margin-left:auto">
-            Rows <button class="pagesize" type="button" data-size="50">50</button>
-            <button class="pagesize" type="button" data-size="200">200</button>
-          </span>
-        </div>
-      </section>
-    </section>
-  </div>
-
-  <footer>
-    <span>Powered by <a href="https://www.last.fm" target="_blank" rel="noopener">AudioScrobbler</a> · data from Last.fm, updated daily</span>
-    <span id="foot-user"></span>
-  </footer>
-</main>
-
-<div class="modal" id="modal" hidden>
-  <div class="modal-card"><button class="modal-x" id="modal-close" aria-label="close">×</button><div id="modal-body"></div></div>
+  <footer><span id="foot"></span>Powered by <a href="https://www.last.fm" target="_blank" rel="noopener">AudioScrobbler</a>. Data from Last.fm, updated daily.</footer>
 </div>
-
+<dialog id="dialog" aria-labelledby="dialog-title"><button type="button" class="x lk" data-close>Close</button><div id="dialog-body"></div></dialog>
+<datalist id="played"></datalist>
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => (s == null ? '' : String(s)).replace(/[&<>"']/g,
-  c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const API = (location.protocol.startsWith('http') && ['', '80', '443', '8000'].includes(location.port))
-  ? '' : 'http://localhost:8000';
-const get = (user, path, qs) => fetch(
-  `${API}/analytics/${encodeURIComponent(user)}/${path}${qs ? '?' + qs : ''}`
-).then(r => { if (!r.ok) throw new Error(`${path}: ${r.status}`); return r.json(); });
-
+  c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const enc = encodeURIComponent;
-const lfmUser = u => `https://www.last.fm/user/${enc(u)}`;
-const lfmArtist = a => `https://www.last.fm/music/${enc(a)}`;
-const lfmAlbum = (a, al) => `https://www.last.fm/music/${enc(a)}/${enc(al)}`;
-const lfmTrack = (a, t) => `https://www.last.fm/music/${enc(a)}/_/${enc(t)}`;
-const artistBtn = n => `<button class="artist" data-name="${esc(n)}">${esc(n)}</button>`;
-const genreBtn = t => `<button class="genre" data-genre="${esc(t)}">${esc(t)}</button>`;
-const trackLink = (a, t) => `<a class="tlink" href="${lfmTrack(a, t)}" target="_blank" rel="noopener">${esc(t)}</a>`;
-const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const isoDate = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-// a bucket start ('YYYY-MM-DD') as a label. a month bucket is always the 1st, so
-// showing the day would just print "Jun 1" twelve times.
-const fmtBucket = (s, p) => { const [y, m, d] = String(s).split('-');
-  return p === 'month' ? `${MONTHS[+m - 1]} ${y}` : `${MONTHS[+m - 1]} ${+d}`; };
-const addDays = (s, n) => { const [y, m, d] = s.split('-').map(Number); const dt = new Date(y, m - 1, d + n);
-  return isoDate(dt); };
-// exclusive end of a bucket, for the scrobble drill-down. months vary in length,
-// so step the month rather than adding a fixed number of days.
-const bucketEnd = (s, p) => {
-  if (p !== 'month') return addDays(s, 7);
-  const [y, m] = s.split('-').map(Number);
-  return `${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, '0')}-01`;
-};
-const emptyMsg = t => `<div class="sub">${t}</div>`;
+const NUMBER = new Intl.NumberFormat('en-US');
+const num = n => NUMBER.format(n || 0);
+const count = (n, word) => `${num(n)} ${word}${Number(n) === 1 ? '' : 's'}`;
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// theme
-function applyTheme(t) { document.documentElement.setAttribute('data-theme', t);
-  try { localStorage.setItem('theme', t); } catch (e) {} $('theme-toggle').textContent = t === 'dark' ? '☀' : '☾'; }
-$('theme-toggle').addEventListener('click', () =>
-  applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'));
-applyTheme(document.documentElement.getAttribute('data-theme') || 'light');
+// a Live Server page on :5500 talks to a local backend. everywhere else the API
+// is on the same origin.
+const API = location.port === '5500' ? 'http://localhost:8000' : '';
 
-// Share the logo and controls between the landing layout and dashboard header.
-document.querySelector('.landing-copy').prepend(document.querySelector('.logo'));
-$('landing-controls').append($('form'), $('status'));
+const lfm = (...parts) => 'https://www.last.fm/' + parts.map(enc).join('/').replace(/%2B/g, '+');
+const lfmTrack = (artist, track) => `https://www.last.fm/music/${enc(artist)}/_/${enc(track)}`;
 
-let currentUser = null;
-// `label` is what the filter bar says for a start/end range, set when the drill
-// -down happens rather than derived later, since bar buckets vary in width
-const hist = { offset: 0, search: '', sort: 'listened_at', dir: 'desc', pageSize: 50,
-               start: null, end: null, label: '', item: null };
+// browser IANA zone, sent with every request that buckets by time, so a clicked
+// cell opens the same plays it counted
+const TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; } })();
 
-// browser IANA zone (e.g. "America/New_York"), sent to /clock and /scrobbles
-// so "morning" means the listener's morning and a clicked cell gives back the
-// same rows it counted. postgres resolves DST per play.
-const TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; }
-  catch (e) { return 'UTC'; } })();
-const TZ_LABEL = TZ.split('/').pop().replace(/_/g, ' ');
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+// matches PART_NAMES in queries/analytics.py. a night runs past midnight and
+// belongs to the day it started on
+const PARTS = [{name: 'morning', when: 'in the morning', hours: '5 am to noon'}, {name: 'afternoon', when: 'in the afternoon', hours: 'noon to 8 pm'},
+               {name: 'night', when: 'at night', hours: '8 pm to 5 am'}];
+const capital = s => s[0].toUpperCase() + s.slice(1);
 
-function switchTab(name) {
-  document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
-  document.querySelectorAll('.panel').forEach(p => p.hidden = p.dataset.panel !== name);
+// dates are plain 'YYYY-MM-DD' strings from the API, read as local calendar days
+const toDate = iso => { const [y, m, d] = iso.slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d); };
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const dayOf = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const today = () => dayOf(new Date());
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const daysBetween = (a, b) => Math.round((b - a) / 864e5);
+// a formatter per style, made once. making one costs far more than using it
+const style = options => { const f = new Intl.DateTimeFormat('en-US', options); return d => f.format(d instanceof Date ? d : toDate(d)); };
+const shortDate = style({month: 'short', day: 'numeric', year: 'numeric'}), longDate = style({month: 'long', day: 'numeric', year: 'numeric'});
+const monthYear = style({month: 'long', year: 'numeric'}), shortMonthYear = style({month: 'short', year: 'numeric'});
+const monthDay = style({month: 'long', day: 'numeric'}), shortMonthDay = style({month: 'short', day: 'numeric'});
+const monthName = style({month: 'long'}), shortMonth = style({month: 'short'}), shortWeekday = style({weekday: 'short'});
+const weekdayDate = style({weekday: 'long', month: 'long', day: 'numeric'}), timeOfDay = style({hour: 'numeric', minute: '2-digit'});
+// leaves the year off while everything in the range shares one
+const rangeDate = d => rangeStart().getFullYear() === today().getFullYear() ? monthDay(d) : longDate(d);
+
+// buckets, matching date_trunc: weeks start on monday
+const bucketStart = (d, period) => period === 'month' ? new Date(d.getFullYear(), d.getMonth(), 1)
+  : period === 'week' ? addDays(d, -((d.getDay() + 6) % 7)) : d;
+const bucketNext = (d, period) => period === 'month' ? new Date(d.getFullYear(), d.getMonth() + 1, 1)
+  : addDays(d, period === 'week' ? 7 : 1);
+const bucketName = (d, period) => period === 'month' ? monthYear(d) : period === 'week' ? `Week of ${shortDate(d)}` : shortDate(d);
+
+// every bucket from the start of the range to today, so empty ones show as gaps
+function buckets(period, from = rangeStart()) {
+  const out = [], end = today();
+  for (let d = bucketStart(from, period); d <= end; d = bucketNext(d, period)) out.push(d);
+  return out;
 }
-$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) switchTab(b.dataset.tab); });
 
-const PANELS = ['report','streaks','discovery','clock','genre-clock','hours','tag-shift',
-                'loyalty','summary','binges','song-binges','recommendations','highlights'];
-// tz on every panel: anything bucketing by day/week/month needs the listener's
-// zone or a 9pm play lands on tomorrow. the rest just ignore it.
+const TABS = ['Overview', 'Plays', 'Artists', 'Trends', 'Taste', 'For you', 'Compare'];
+const rangeName = () => RANGES.find(r => r[0] === S.days)[1];
+const RANGES = [[7, '7 days'], [30, '30 days'], [90, '90 days'], [182, '6 months'], [365, 'year'], [0, 'All time']];
+const S = {user: null, tab: 'Overview', artist: null, artistSearch: '', measure: 'plays', period: null,
+           open: new Set(), first: null, feedback: [], compare: null,
+           // each tab keeps its own dates. a month suits the charts, but genres and
+           // regulars are guesswork on that little, and an artist's page is a history
+           ranges: {Overview: 30, Artists: 0, Trends: 90, Taste: 365},
+           get days() { return this.ranges[this.tab] || 0; }, set days(n) { this.ranges[this.tab] = n; }};
 
-// trailing window in days, clamped server side (0 = all time)
-const RANGES = [{label: '7d', days: 7}, {label: '30d', days: 30}, {label: '90d', days: 90},
-                {label: '6mo', days: 182}, {label: '1y', days: 365},
-                {label: 'All', days: 0}];
-// separate selections on purpose - the sections answer different questions, so
-// one shared range would make one of them wrong.
-// "loyalty" is the internal name everywhere (endpoint, query, render) because
-// the metric is a loyalty ratio. only the panel label says "Heavy rotation".
-const range = {genres: 365, binges: 7, loyalty: 7, clock: 365, routine: 0, highlights: 0};
-// section -> the panels its picker refetches. genres has no endpoint of its
-// own, it's summed client side from tag-shift.
-const RANGE_PANELS = {genres: ['tag-shift'], binges: ['binges', 'song-binges'],
-                      loyalty: ['loyalty'], clock: ['clock'], routine: ['genre-clock'],
-                      highlights: ['highlights']};
-// section -> how to redraw it from the panels above. keeps the click handler
-// from growing a branch per section.
-const RANGE_RENDER = {
-  genres: p => renderGenres(p['tag-shift'] || []),
-  loyalty: p => renderLoyalty(p.loyalty || []),
-  binges: p => renderBinges(p['song-binges'] || [], p.binges || []),
-  clock: p => drawClock(p.clock || []),
-  routine: p => drawGenreClock(p['genre-clock'] || []),
-  highlights: p => renderHighlights(p.highlights),
+// never earlier than the first play, so a new listener's charts aren't mostly blank
+const rangeStart = () => {
+  const from = S.days ? dayOf(new Date(Date.now() - S.days * 864e5)) : null;
+  return !S.first ? from || today() : from && from > S.first ? from : S.first;
+};
+const rangeWords = () => S.days ? `the last ${rangeName()}` : 'all time';
+const historyDays = () => daysBetween(rangeStart(), today()) + 1;
+// how wide a bar or column should be for the range on screen
+const autoPeriod = () => { const n = historyDays(); return n <= 100 ? 'day' : n <= 700 ? 'week' : 'month'; };
+// the heatmap widens sooner, so its squares stay big enough to hit
+const heatPeriod = () => { const n = historyDays(); return n <= 45 ? 'day' : n <= 250 ? 'week' : 'month'; };
+
+// one cache per dashboard. it is dropped when a sync moves on, so a tab always
+// shows what the server has now.
+let cache = new Map();
+function get(path, params = {}, user = S.user) {
+  const url = `${API}/analytics/${enc(user)}/${path}?${new URLSearchParams(params)}`;
+  if (!cache.has(url)) {
+    const request = fetch(url).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json(); });
+    request.catch(() => cache.delete(url));
+    cache.set(url, request);
+  }
+  return cache.get(url);
+}
+const ranged = (path, extra = {}) => get(path, {tz: TZ, days: S.days, ...extra});
+const allTime = (path, user) => get(path, {tz: TZ, days: 0}, user);
+
+// what each tab reads. a section whose request failed renders its own message,
+// so one slow query cannot blank the page.
+const NEEDS = {
+  Overview: () => ({totals: ranged('totals'), charts: ranged('highlights'), clock: ranged('clock', {period: heatPeriod()}),
+                    lead: leadSong(), life: allTime('totals'), streaks: allTime('streaks'), discovery: allTime('discovery')}),
+  Artists: () => ({list: ranged('artists'), page: artistPage(), recs: get('recommendations')}),
+  Trends: () => ({totals: ranged('totals'), series: ranged('hours', {period: seriesPeriod()}),
+                  songs: ranged('song-binges', {min_plays: 3}), albums: ranged('binges', {min_plays: 3}),
+                  habits: allTime('habits'), months: allTime('summary')}),
+  Taste: () => ({totals: ranged('totals'), genres: ranged('tag-shift', {period: 'month'}), regulars: ranged('loyalty'),
+                 grid: ranged('genre-clock')}),
+  'For you': () => ({recs: get('recommendations'), played: allTime('artists')}),
 };
 
-// bucket size for the two bar charts, the other axis of "show me this by month".
-// same endpoints, same picker chrome, different question: RANGES ask how far
-// back, PERIODS ask how coarse.
-const PERIODS = [{label: 'Weekly', v: 'week'}, {label: 'Monthly', v: 'month'}];
-const period = {report: 'week', hours: 'week'};
+// the number one artist's most played song. nearly always already in the charts
+async function leadSong() {
+  const {artists: [top], tracks} = await ranged('highlights');
+  if (!top) return null;
+  return tracks.find(t => t.artist_name.toLowerCase() === top.artist_name.toLowerCase())
+    || (await ranged('artist', {name: top.artist_name, period: 'month'})).your_tracks[0];
+}
+async function artistPage() {
+  if (!S.artist) S.artist = ((await ranged('artists'))[0] || {}).artist_name || null;
+  return S.artist ? ranged('artist', {name: S.artist, period: autoPeriod()}) : null;
+}
 
-// every fetch below reads the pickers at call time, so a response can land after
-// the user has moved one. rendering it then paints stale rows under a fresh
-// label, like a week-bucketed chart captioned "by month, last 12". snapshot the
-// pickers with the request and drop the response if they moved since. the
-// handler that moved them has already drawn the right thing.
-const pickersKey = () => JSON.stringify([range, period]);
+// keeps dates, amounts and short phrases from splitting across lines
+const keep = s => s.replace(/(\d) (?=[a-z])|([A-Z][a-z]+|\bin) (?=\d)|(\d,) (?=\d{4}\b)/g, '$1$2$3\u00a0').replace(/in a row|in all|of them|\(feat\. [^)]{1,24}\)/g, w => w.replace(/ /g, '\u00a0'));
+// each sentence gets its own line, so a line never ends a word into the next one
+const story = (sentences, style = '') => `<p class="story" style="${style}">${sentences.map(s => `<span>${keep(s)}</span>`).join(' ')}</p>`;
+const title = t => `<span class="ti">${esc(t)}</span>`;
+const artistBtn = n => `<button type="button" class="lk cut" data-artist="${esc(n)}" title="${esc(n)}">${esc(n)}</button>`;
+const titleBtn = (kind, artist, name) => `<button type="button" class="lk cut ti" data-kind="${kind}" data-by="${esc(artist)}" data-name="${esc(name)}" title="${esc(name)}">${esc(name)}</button>`;
+const trackLink = (artist, track) => `<a class="lk ti" href="${lfmTrack(artist, track)}" target="_blank" rel="noopener">${esc(track)}</a>`;
+const genreBtn = t => `<button type="button" class="lk cut" data-genre="${esc(t)}">${esc(t)}</button>`;
+const empty = text => `<p class="empty">${text}</p>`;
+const failed = empty("This part didn't load. Reload the page to try again."), nothing = empty('Nothing played in these dates.');
+const buttons = (label, name, options, current) => `<div class="range" role="group" aria-label="${label}">${options.map(([value, text]) =>
+  `<button type="button" data-${name}="${value}" aria-pressed="${value === current}">${text}</button>`).join('')}</div>`;
+// opens and closes the part of the page called `key`
+const toggle = (key, open, closed, style = '') => `<button type="button" class="lk more" data-toggle="${key}" aria-expanded="${S.open.has(key)}"${style && ` style="${style}"`}>${S.open.has(key) ? open : closed}</button>`;
+// one line of a chart: a name, maybe who it's by, maybe a cell before the plays
+const chartRow = (rank, name, plays, {by = '', cell = '', row = ''} = {}) => `<li${row && ` data-row="${esc(row)}"`}>${rank ? `<span class="rank">${rank}</span>` : ''}
+  <span class="name">${name}</span>${cell}<span class="r num">${num(plays)}</span>${by && `<span class="by cut">${esc(by)}</span>`}</li>`;
+const songRows = rows => `<ol>${rows.map((r, i) => chartRow(i + 1, titleBtn('track', r.artist_name, r.track_name), r.plays, {by: r.by})).join('')}</ol>`;
+const section = (heading, body, cls = '') => `<section class="sec ${cls}"><h2>${heading}</h2>${body}</section>`;
+// a section around data that may not have arrived
+const part = (heading, data, body, cls) => section(heading, data == null ? failed : body(data), cls);
 
-const panelQs = n => {
-  let qs = `tz=${enc(TZ)}`;
-  if (period[n]) qs += `&period=${period[n]}`;
-  for (const [section, panels] of Object.entries(RANGE_PANELS))
-    // send 0 rather than omitting it: "All" has to override a server default
-    // that isn't all time, which is the case for /clock.
-    if (panels.includes(n)) qs += `&days=${range[section]}`;
-  return qs;
-};
+const rangeRow = () => buttons('Dates', 'days', RANGES.map(([d, label]) => [d, d ? 'Last ' + label : label]), S.days);
+const countRow = t => t ? `<p class="count"><button type="button" class="lk" data-all-plays>${count(t.plays, 'play')}</button> from
+  <button type="button" class="lk" data-all-artists>${count(t.artists, 'artist')}</button></p>` : '';
 
-// drawn from RANGES/PERIODS rather than written into the markup, so they can't drift
-function drawRanges() {
-  document.querySelectorAll('.ranges[data-ranges]').forEach(box => {
-    const section = box.dataset.ranges;
-    box.innerHTML = RANGES.map(r =>
-      `<button data-days="${r.days}" aria-pressed="${range[section] === r.days}"${range[section] === r.days ? ' class="active"' : ''}>${r.label}</button>`
-    ).join('');
+// a record on its deck. drawn once per page, so gradient ids can be fixed.
+let deckId = 0;
+function deck(small) {
+  const id = `arm${++deckId}`;
+  const tube = 'M392 60V92C394 152 388 192 356 240L340 263', lift = 'M10 14C19 15 23 21 23 30';
+  const shadow = 'color-mix(in srgb, var(--metal-edge, var(--k)) 70%, #000)';
+  const stops = list => list.map(([at, cls]) => `<stop offset="${at}" class="${cls}"/>`).join('');
+  return `<div class="deck${small ? ' small' : ''}" aria-hidden="true"><div class="record"></div>
+  <svg viewBox="0 0 440 400" fill="none">
+    <defs>
+      <linearGradient id="${id}-tube" x1="0" x2="1">${stops([[0, 'm-dk2'], [.28, 'm-mid'], [.45, 'm-hi'], [.62, 'm-mid'], [1, 'm-dk2']])}</linearGradient>
+      <linearGradient id="${id}-shell" x1="0" x2="1">${stops([[0, 'm-dk'], [.3, 'm-dk2'], [.5, 'm-lo'], [.66, 'm-dk2'], [1, 'm-dk']])}</linearGradient>
+      <radialGradient id="${id}-plate" cx=".36" cy=".3" r=".85">${stops([[0, 'm-hi'], [.45, 'm-mid'], [1, 'm-lo']])}</radialGradient>
+      <radialGradient id="${id}-cap" cx=".38" cy=".32" r=".8">${stops([[0, 'm-hi'], [.5, 'm-mid'], [1, 'm-dk2']])}</radialGradient>
+      <filter id="${id}-soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="5"/></filter>
+    </defs>
+    <!-- plinth the arm stands on -->
+    <ellipse cx="397" cy="76" rx="37" ry="36" style="fill: ${shadow}" opacity=".25" filter="url(#${id}-soft)"/>
+    <circle cx="392" cy="66" r="35" fill="url(#${id}-plate)" class="edge" stroke-width="1.2"/>
+    <circle cx="392" cy="66" r="29.5" class="edge" stroke-width=".7" opacity=".45"/>
+    <g class="edge" stroke-width="1" opacity=".6">${Array.from({length: 24}, (_, i) => {
+      const a = i * Math.PI / 12, r = i % 6 ? 32 : 30.6;
+      return `<path d="M${(392 + 34 * Math.cos(a)).toFixed(1)} ${(66 + 34 * Math.sin(a)).toFixed(1)}L${(392 + r * Math.cos(a)).toFixed(1)} ${(66 + r * Math.sin(a)).toFixed(1)}"/>`; }).join('')}</g>
+    <g class="arm">
+      <path d="M394 34V96C396 158 392 196 362 240L338 276" transform="translate(9 12)" style="stroke: ${shadow}" stroke-width="11" stroke-linecap="round" opacity=".3" filter="url(#${id}-soft)"/>
+      <!-- counterweight, with its dial rings -->
+      <rect x="387" y="20" width="10" height="34" fill="url(#${id}-tube)" class="edge" stroke-width=".8"/>
+      <rect x="373" y="-2" width="38" height="30" rx="3.5" fill="url(#${id}-shell)" class="edge" stroke-width="1"/>
+      <rect x="374.5" y="20" width="35" height="6.5" rx="1.5" fill="url(#${id}-tube)" class="edge" stroke-width=".7"/>
+      <g class="edge" stroke-width=".8" opacity=".75">${Array.from({length: 11}, (_, i) => `<path d="M${377 + i * 3} 21.5v${i % 5 ? 2 : 3.6}"/>`).join('')}</g>
+      <path d="M379 2v14M384 1v16" stroke="#fff" stroke-width="1.4" opacity=".3" stroke-linecap="round"/>
+      <!-- the tube: a dark edge, the metal, then a line of light along it -->
+      <path d="${tube}" class="edge" stroke-width="10.5" stroke-linecap="round"/>
+      <path d="${tube}" style="stroke: color-mix(in srgb, var(--k) 26%, #fff)" stroke-width="8.4" stroke-linecap="round"/>
+      <path d="${tube}" transform="translate(1.9 .9)" style="stroke: color-mix(in srgb, var(--k) 55%, #fff)" stroke-width="3" stroke-linecap="round" opacity=".55"/>
+      <path d="${tube}" transform="translate(-1.7 -.7)" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".95"/>
+      <!-- pivot -->
+      <rect x="374" y="57" width="36" height="18" rx="4" fill="url(#${id}-shell)" class="edge" stroke-width="1"/>
+      <circle cx="392" cy="66" r="14.5" fill="url(#${id}-cap)" class="edge" stroke-width="1.1"/>
+      <circle cx="392" cy="66" r="9" class="edge" stroke-width=".7" opacity=".5"/>
+      <circle cx="392" cy="66" r="4.2" fill="url(#${id}-shell)"/><path d="M389.4 66h5.2" stroke="#fff" stroke-width="1" opacity=".7"/>
+      <!-- collar, headshell, cartridge and stylus, drawn upright then turned along the tube -->
+      <g transform="translate(343 259) rotate(35)">
+        <rect x="-7" y="-9" width="14" height="11" rx="2" fill="url(#${id}-tube)" class="edge" stroke-width=".9"/>
+        <path d="M-7-5.5H7M-7-2.5H7" class="edge" stroke-width=".7" opacity=".7"/>
+        <path d="${lift}" class="edge" stroke-width="3.4" stroke-linecap="round"/><path d="${lift}" stroke="#fff" stroke-width="1.1" stroke-linecap="round" opacity=".75"/>
+        <path d="M-7 2H7L11 11V44C11 47 9 49 6 49H-6C-9 49-11 47-11 44V11Z" fill="url(#${id}-shell)" class="edge" stroke-width="1"/>
+        <path d="M-7.5 13V43" stroke="#fff" stroke-width="1.3" stroke-linecap="round" opacity=".38"/>
+        <rect x="-4.2" y="16" width="2.6" height="12" rx="1.3" fill="#000" opacity=".45"/><rect x="1.6" y="16" width="2.6" height="12" rx="1.3" fill="#000" opacity=".45"/>
+        <circle cx="-2.9" cy="33" r="2.1" fill="url(#${id}-cap)"/><circle cx="2.9" cy="33" r="2.1" fill="url(#${id}-cap)"/>
+        <path d="M-8 45H8V55L5 60H-5L-8 55Z" fill="url(#${id}-tube)" class="edge" stroke-width=".9"/>
+        <path d="M-8 50.5H8" class="edge" stroke-width=".7" opacity=".6"/>
+        <path d="M0 60V65" class="edge" stroke-width="1.7" stroke-linecap="round"/><circle cx="0" cy="65.6" r="1.3" fill="#fff"/>
+      </g>
+    </g>
+  </svg></div>`;
+}
+
+// ticks along a run of buckets, skipping any that would touch
+function ticks(starts, period) {
+  const n = starts.length, years = period === 'month' && n > 24, out = [];
+  let last = -99;
+  starts.forEach((d, i) => {
+    const turn = i === 0 || (years ? d.getMonth() === 0 : d.getMonth() !== starts[i - 1].getMonth());
+    const days = period === 'day' && n <= 40;
+    if (!(days ? i % (n <= 10 ? 1 : 5) === 0 : turn) || (i - last) / n < .06) return;
+    if (i === 0 && !days && n > 12 && !(years ? d.getMonth() < 9 : d.getDate() < 20)) return;
+    const label = years ? d.getFullYear() : days ? shortMonthDay(d) : shortMonth(d);
+    out.push(`<i style="${i / n > .92 ? 'right: 0' : `left: ${100 * i / n}%`}">${label}</i>`);
+    last = i;
   });
-  document.querySelectorAll('.ranges[data-periods]').forEach(box => {
-    const panel = box.dataset.periods;
-    box.innerHTML = PERIODS.map(p =>
-      `<button data-period="${p.v}" aria-pressed="${period[panel] === p.v}"${period[panel] === p.v ? ' class="active"' : ''}>${p.label}</button>`
-    ).join('');
-  });
+  return `<div class="ticks">${out.join('')}</div>`;
 }
-drawRanges();  // the script runs after the markup, so the buttons exist now
 
-document.addEventListener('click', async e => {
-  const btn = e.target.closest('.ranges button');
-  if (!btn || !currentUser) return;
-  const box = btn.closest('.ranges');
-  const user = currentUser;
+// a bar per bucket. `rows` are {start, value}. clicking a bar opens its plays.
+function barChart(rows, period, {unit = 'play', artist = null, mark = false} = {}) {
+  const starts = buckets(period), by = new Map(rows.map(r => [r.start, r.value]));
+  const values = starts.map(d => by.get(iso(d)) || 0), max = Math.max(...values, 0);
+  if (!max) return nothing;
+  // the latest of a tie, which is the one the artist's story names
+  const peak = values.lastIndexOf(max), at = Math.max(9, Math.min(91, 100 * (peak + .5) / values.length));
+  const say = v => unit === 'hour' ? `${v} hours` : count(v, 'play');
+  const chart = `<div class="bars"><div class="y num"><span>${num(max)}</span><span>0</span></div>
+    <svg viewBox="0 0 ${values.length} 100" preserveAspectRatio="none" role="img" aria-label="${unit === 'hour' ? 'Hours' : 'Plays'} by ${period}">${
+      values.map((v, i) => v ? `<rect ${mark && i === peak ? 'class="top" ' : ''}data-start="${iso(starts[i])}" data-period="${period}"${artist ? ` data-by="${esc(artist)}"` : ''}
+        x="${i + .1}" width=".8" y="${100 - 100 * v / max}" height="${100 * v / max}"><title>${bucketName(starts[i], period)}: ${say(v)}</title></rect>` : '').join('')}</svg>
+    ${ticks(starts, period)}</div>`;
+  return mark ? `<div class="peak"><div><span style="left: ${at}%">${period === 'month' ? shortMonthYear(starts[peak])
+    : (period === 'week' ? 'Week of ' : '') + shortMonthDay(starts[peak])}</span></div>${chart}</div>` : chart;
+}
 
-  if (box.dataset.periods) {   // week/month toggle on a bar chart
-    const panel = box.dataset.periods;
-    const p = period[panel] = btn.dataset.period;
-    drawRanges();
-    let rows;
-    try { rows = await get(user, panel, panelQs(panel)); } catch { return; }
-    if (currentUser !== user || period[panel] !== p) return;
-    if (panel === 'report') drawPlays(rows); else drawHours(rows);
-    return;
+function move(rank, previous, compared) {
+  if (!compared) return '';
+  if (previous == null) return '<span class="up">new</span>';
+  const by = previous - rank, size = Math.abs(by) >= 500 ? '500+' : Math.abs(by);
+  return by > 0 ? `<span class="up" aria-label="up ${size}">▲ ${size}</span>`
+    : by < 0 ? `<span class="dn" aria-label="down ${size}">▼ ${size}</span>` : '<span class="soft">same</span>';
+}
+
+const CHARTS = {artists: ['Top artists', 'Artist', 12], tracks: ['Top songs', 'Song', 8], albums: ['Top albums', 'Album', 10]};
+function chart(kind, d) {
+  const [heading, column, short] = CHARTS[kind], compared = !!(d.totals && d.totals.compared);
+  return part(heading, d.charts, charts => {
+    const rows = charts[kind].slice(0, S.open.has(kind === 'albums' ? 'albums20' : 'top20') ? 20 : short);
+    if (!rows.length) return nothing;
+    return `<div class="chart ${compared ? '' : 'still'}"><div class="hd"><span></span><span>${column}</span><span>${compared ? 'Change' : ''}</span><span class="r">Plays</span></div>
+    <ol>${rows.map((r, i) => {
+      const name = r.track_name || r.album_name;
+      return chartRow(i + 1, name ? titleBtn(kind === 'tracks' ? 'track' : 'album', r.artist_name, name) : artistBtn(r.artist_name), r.plays,
+        {by: name && r.artist_name, cell: `<span>${move(i + 1, r.previous_rank, compared)}</span>`, row: `${kind}|${r.artist_name}|${name || ''}`.toLowerCase()}); }).join('')}</ol></div>`;
+  }, kind === 'albums' ? 'albums' : '');
+}
+
+function numberOne(d) {
+  const top = d.charts && d.charts.artists[0];
+  if (!top) return '';
+  const compared = d.totals && d.totals.compared, was = top.previous_rank;
+  const moved = !compared ? '' : was == null ? ', new to your chart' : was === 1 ? ', still at the top' : `, up from number ${was}`;
+  const song = d.lead;
+  return `<section class="one"><div><p>Your number one</p><p class="who"><button type="button" data-artist="${esc(top.artist_name)}">${esc(top.artist_name)}</button></p>
+    <p>${count(top.plays, 'play')}${moved}.${song && song.plays > 1 ? ` ${num(song.plays)} of them were ${title(song.track_name)}.` : ''}</p></div>${deck(true)}</section>`;
+}
+
+const LEVELS = [5, 24, 42, 60, 80, 100];  // percent of ink, lightest first
+let heatRest = '';
+function heatmap(cells) {
+  // something played before 5 am on the first day belongs to the day before it
+  const period = heatPeriod(), first = cells.length ? toDate(cells[0].start) : today();
+  const starts = buckets(period, first < rangeStart() ? first : undefined), n = starts.length;
+  const at = new Map(starts.map((d, i) => [iso(d), i]));
+  const grid = PARTS.map(() => Array(n).fill(0)), columns = Array(n).fill(0), rows = PARTS.map(() => 0);
+  let total = 0;
+  cells.forEach(({start, part, plays}) => { const i = at.get(start); if (i !== undefined) { grid[part][i] += plays; columns[i] += plays; rows[part] += plays; total += plays; } });
+  if (!total) return nothing;
+  // steps by quantile, because one marathon day would wash out a linear scale
+  const played = grid.flat().filter(Boolean).sort((a, b) => a - b);
+  const cuts = [.3, .55, .78, .93].map(q => played[Math.floor(played.length * q)]);
+  const level = v => v ? 1 + cuts.filter(c => v > c).length : 0;
+  const tall = Math.max(...columns), wide = Math.max(...rows), busy = rows.indexOf(wide), peak = columns.indexOf(tall);
+  const names = starts.map(d => (period === 'day' ? shortWeekday(d) + ', ' : '') + bucketName(d, period)), days = starts.map(iso);
+  heatRest = [`${Math.round(100 * wide / total)}% of your plays land ${PARTS[busy].when}, ${PARTS[busy].hours}.`, `Your biggest ${period} was ${
+    period === 'month' ? monthYear(starts[peak]) : period === 'week' ? `the week of ${shortDate(starts[peak])}` : weekdayDate(starts[peak])}, with ${count(tall, 'play')}.`].map(t => `<span>${keep(t)}</span>`).join(' ');
+  return `<div class="hs"><div class="ht" style="--n: ${n}">
+    <span class="hl"></span>${columns.map(v => `<span class="tp"><i style="height: ${100 * v / tall}%"></i></span>`).join('')}<span></span>
+    ${grid.map((row, p) => `<span class="hl">${capital(PARTS[p].name)}</span>${row.map((v, i) => `<button type="button" data-start="${days[i]}" data-period="${period}" data-heat="${p}"
+      style="--v: ${LEVELS[level(v)]}%" aria-label="${names[i]}, ${PARTS[p].name}, ${PARTS[p].hours}: ${count(v, 'play')}"${v ? '' : ' tabindex="-1"'}></button>`).join('')}
+      <span class="sd num"><i style="width: ${46 * rows[p] / wide}px"></i>${num(rows[p])}</span>`).join('')}
+    <span class="hl"></span><div style="grid-column: 2 / span ${n}">${ticks(starts, period)}</div></div></div>
+    <div class="hf"><span id="heat-say">${heatRest}</span><span class="legend">Less ${LEVELS.map(v => `<i style="--v: ${v}%"></i>`).join('')} More</span></div>`;
+}
+
+// the plain fraction nearest a share, as "1 in 4"
+const oddsOf = share => [[1, 20], [1, 10], [1, 5], [1, 4], [3, 10], [1, 3], [2, 5], [1, 2], [3, 5], [2, 3], [3, 4], [4, 5], [9, 10]]
+  .reduce((a, b) => Math.abs(b[0] / b[1] - share) < Math.abs(a[0] / a[1] - share) ? b : a).join(' in ');
+
+function lifeStory(d) {
+  const life = d.life, now = iso(today()), out = [];
+  if (!life.plays) return empty('Nothing here yet.');
+  out.push(`${count(life.plays, 'play')} of ${count(life.artists, 'artist')} since ${longDate(life.first_day)}, about ${num(Math.round(life.hours))} hours in all.`);
+  const runs = d.streaks || [];
+  if (runs.length) {
+    const best = runs.reduce((a, r) => r.length_days > a.length_days ? r : a), last = runs.reduce((a, r) => r.end_day > a.end_day ? r : a);
+    // a run still counts if it reaches yesterday. you have not broken a streak
+    // at 9am, you just have not played anything yet
+    const going = last.end_day === now || last.end_day === iso(addDays(today(), -1));
+    if (going && last.start_day === best.start_day) out.push(`You're on your longest streak right now, ${count(best.length_days, 'day')} in a row.`);
+    else {
+      out.push(`Your longest streak was ${count(best.length_days, 'day')} in a row, ending ${longDate(best.end_day)}.`);
+      out.push(going ? `Right now you're on ${count(last.length_days, 'day')}.` : "You're not on one right now.");
+    }
   }
-
-  const section = box.dataset.ranges;
-  const days = range[section] = Number(btn.dataset.days);
-  drawRanges();
-  // refetch only the panels this picker feeds, not the whole dashboard
-  const names = RANGE_PANELS[section];
-  const settled = await Promise.allSettled(names.map(n => get(user, n, panelQs(n))));
-  if (currentUser !== user || range[section] !== days) return;
-  const patch = {};
-  names.forEach((n, i) => { if (settled[i].status === 'fulfilled') patch[n] = settled[i].value; });
-  RANGE_RENDER[section](patch);
-});
-
-// one render path per section, so a range change and a full draw agree
-function mostPlayedBtn(kind, artist, name = artist) {
-  return `<button type="button" class="most-played" data-kind="${kind}"
-    data-artist="${esc(artist)}" data-name="${esc(name)}" data-days="${range.highlights}">${esc(name)}</button>`;
+  const month = (d.discovery || []).find(m => m.month.slice(0, 7) === now.slice(0, 7));
+  if (month) out.push(`This month you've found ${count(month.new_artists, 'new artist')}.`);
+  // under 20 artists, one more or less would change the answer
+  if (life.tried >= 20) out.push(`You come back to about ${oddsOf(life.kept / life.tried)} new ${month ? 'ones' : 'artists'} within a month.`);
+  return story(out);
 }
 
-function renderHighlights(data) {
-  const label = RANGES.find(r => r.days === range.highlights).label;
-  const plays = n => `${Number(n).toLocaleString()} ${Number(n) === 1 ? 'play' : 'plays'}`;
-  if (!data) {
-    for (const id of ['top-tracks', 'top-artists', 'top-albums'])
-      $(id).innerHTML = '<li class="sub">Could not load most played. Try another range.</li>';
-    return;
+const growButton = (key, rows, short) => rows && rows.length > short ? toggle(key, 'Show fewer', 'Show the top 20', 'margin: -20px auto 28px') : '';
+
+function overview(d) {
+  const compared = d.totals && d.totals.compared, charts = d.charts || {};
+  return `${rangeRow()}${countRow(d.totals)}${numberOne(d)}
+    <div class="pair">${chart('artists', d)}${chart('tracks', d)}</div>${growButton('top20', charts.tracks, CHARTS.tracks[2])}
+    ${compared ? `<p class="key">Places moved since the ${rangeName()} before. New means you didn't play it then.</p>` : ''}
+    ${part('When you listen', d.clock, heatmap)}${chart('albums', d)}${growButton('albums20', charts.albums, CHARTS.albums[2])}
+    ${part('In a nutshell', d.life, () => lifeStory(d))}`;
+}
+
+const LIST_LIMIT = 200;
+function artistList(list) {
+  const q = S.artistSearch.trim().toLowerCase(), hits = q ? list.filter(a => a.artist_name.toLowerCase().includes(q)) : list;
+  if (!hits.length) return `<li class="empty">${q ? `No artist matches “${esc(S.artistSearch)}” in ${rangeWords()}.` : 'Nobody played in these dates.'}</li>`;
+  const mine = (S.artist || '').toLowerCase();
+  return hits.slice(0, LIST_LIMIT).map(a => `<li><button type="button" data-artist="${esc(a.artist_name)}" aria-pressed="${a.artist_name.toLowerCase() === mine}">
+    <span class="cut">${esc(a.artist_name)}</span><span class="soft num">${num(a.plays)}</span></button></li>`).join('')
+    + (hits.length > LIST_LIMIT ? `<li class="soft" style="padding: 8px">Search to find the other ${num(hits.length - LIST_LIMIT)}.</li>` : '');
+}
+
+function artistStory(a) {
+  const big = a.biggest_day, first = a.first_play, isNew = toDate(first.day) >= rangeStart(), out = [];
+  const share = big.track_plays === big.plays ? `, all ${title(big.track_name)}`
+    : big.track_plays >= 3 && big.track_plays / big.plays >= .2 ? `, ${big.track_plays} of them ${title(big.track_name)}` : '';
+  if (isNew) out.push(`It started with ${title(first.track_name)} on ${rangeDate(first.day)}.`);
+  if (a.plays === 1) out.push(isNew ? "That's the only play so far." : `Just the one play, ${title(big.track_name)} on ${rangeDate(big.day)}.`);
+  else if (a.active_days === 1) out.push(`All ${num(a.plays)} plays came on ${rangeDate(big.day)}${share}.`);
+  else {
+    out.push(`You've had them on for ${num(Math.min(a.active_days, S.days || Infinity))} ${S.days ? `of the last ${S.days} days` : 'different days'}.`);
+    if (big.plays > 1) out.push(`${rangeDate(big.day)} was the big one: ${big.plays} plays${share}.`);
+    if (a.longest_run >= 3) out.push(`Your longest stretch was ${a.longest_run} days in a row.`);
   }
-  $('top-tracks').innerHTML = data.tracks.map((a, i) => `<li class="t">
-    <div class="top-name" title="${esc(a.track_name)}">${i + 1}. ${mostPlayedBtn('track', a.artist_name, a.track_name)}</div>
-    <div class="by" title="${esc(a.artist_name)}">${mostPlayedBtn('artist', a.artist_name)} · ${plays(a.plays)}</div></li>`
-  ).join('') || '<li class="sub">No tracks in this range.</li>';
-  $('top-artists').innerHTML = data.artists.map((a, i) => `<li class="t">
-    <div class="top-name" title="${esc(a.artist_name)}">${i + 1}. ${mostPlayedBtn('artist', a.artist_name)}</div><div class="by">${plays(a.plays)}</div></li>`
-  ).join('') || '<li class="sub">No artists in this range.</li>';
-  $('top-albums').innerHTML = data.albums.map((a, i) => `<li class="t">
-    <div class="top-name" title="${esc(a.album_name)}">${i + 1}. ${mostPlayedBtn('album', a.artist_name, a.album_name)}</div>
-    <div class="by" title="${esc(a.artist_name)}">${mostPlayedBtn('artist', a.artist_name)} · ${plays(a.plays)}</div></li>`
-  ).join('') || '<li class="sub">No album names recorded in this range.</li>';
-  $('top-tracks').setAttribute('aria-label', `${label} most played tracks`);
-  $('top-artists').setAttribute('aria-label', `${label} most played artists`);
-  $('top-albums').setAttribute('aria-label', `${label} most played albums`);
+  if (a.months_running >= 12) {
+    const t = today();
+    out.push(`You haven't gone a month without them since ${monthYear(new Date(t.getFullYear(), t.getMonth() - a.months_running, 1))}.`);
+  }
+  return story(out, 'margin: 20px auto 24px');
 }
 
-function renderGenres(tagShift) {
-  const gt = {};
-  (tagShift || []).forEach(r => gt[r.tag] = (gt[r.tag] || 0) + r.plays);
-  const genres = Object.entries(gt).sort((a, b) => b[1] - a[1]).slice(0, 12);
-  const gMax = genres.length ? genres[0][1] : 1;
-  $('genres').innerHTML = genres.map(([tag, plays]) => rankRow(genreBtn(tag), plays / gMax, plays + ' plays'))
-    .join('') || emptyMsg('no genre data in this range');
+function chartRun(a) {
+  if (!a.chart_run.length) return '';
+  const spots = new Map(a.chart_run.map(c => [c.start, c.rank])), starts = buckets(a.chart_period);
+  const top = a.chart_run.filter(c => c.rank === 1).length;
+  return `<h3>Chart run</h3><div class="run num">${starts.map(d => { const r = spots.get(iso(d));
+    return `<span class="${r ? 'in' : ''}${r === 1 ? ' no1' : r <= 3 ? ' hi' : ''}" title="${bucketName(d, a.chart_period)}: ${r ? `number ${r}` : 'outside the top 10'}">${r || '–'}</span>`; }).join('')}</div>
+    <p class="soft" style="text-align: center; font-size: 15px; margin-bottom: 26px">Their spot in your top 10 each ${a.chart_period}, oldest first.${top ? ` Number one for ${count(top, a.chart_period)}.` : ''}</p>`;
 }
 
-function renderLoyalty(loyalty) {
-  $('loyalty').innerHTML = (loyalty || []).slice(0, 12).map(a =>
-    rankRow(artistBtn(a.artist_name), Number(a.loyalty),
-            `${a.plays} plays · active ${a.active_days} of ${a.days_since_first_play} days`))
-    .join('') || emptyMsg('need a few more plays per artist in this range');
+function artistDetail(a) {
+  if (!a) return empty('Nobody played in these dates.');
+  const tags = a.tags.length ? `<p class="tags">${a.tags.slice(0, 5).map(t => genreBtn(t.tag)).join(', ')}</p>` : '';
+  const acts = `<div class="acts" data-rate="${esc(a.name)}">${rateButtons(a.name)}<a class="btn" href="${lfm('music', a.name)}" target="_blank" rel="noopener">Open on Last.fm</a></div>`;
+  const popular = a.top_tracks.length ? `<h3 style="margin-top: 30px">Popular with everyone</h3><p class="songs">${a.top_tracks.map((t, i, all) => `<span>${trackLink(a.name, t)}${i < all.length - 1 ? ',' : ''}</span>`).join(' ')}</p>` : '';
+  const head = line => `<h2 class="artist-name">${esc(a.name)}</h2><p class="sub">${line}</p>${tags}`;
+  if (!a.plays) return `${head(a.first_play ? `Not played in ${rangeWords()}. You first played them on ${longDate(a.first_play.day)}.` : "You haven't played them yet.")}${acts}${popular}`;
+  return `${head(`Number ${num(a.rank)} ${S.days ? 'in ' + rangeWords() : 'of all time'}, with ${count(a.plays, 'play')}`)}
+    ${barChart(a.series.map(s => ({start: s.start, value: s.plays})), autoPeriod(), {artist: a.name, mark: true})}
+    ${artistStory(a)}${chartRun(a)}
+    <div class="chart plain"><div class="hd"><span></span><span>Your top songs</span><span class="r">Plays</span></div>
+    ${songRows(a.your_tracks.map(t => ({...t, artist_name: a.name})))}</div>
+    ${acts}${popular}`;
 }
 
-function renderBinges(songBinges, binges) {
-  $('song-binges').innerHTML = (songBinges || []).slice(0, 12).map(b => `<li class="t">
-    ${trackLink(b.artist_name, b.track_name)}
-    <div class="by">${artistBtn(b.artist_name)} · ${b.peak_plays} plays in 7 days</div></li>`
-  ).join('') || emptyMsg('no track bursts in this range');
-  $('binges').innerHTML = (binges || []).slice(0, 12).map(b => `<li class="t">
-    <a class="alink" href="${lfmAlbum(b.artist_name, b.album_name)}" target="_blank" rel="noopener">${esc(b.album_name)}</a>
-    <div class="by">${artistBtn(b.artist_name)} · ${b.peak_plays} plays in 7 days</div></li>`
-  ).join('') || emptyMsg('no album bursts in this range');
-}
+const artists = d => `${rangeRow()}<p class="count">${d.list ? count(d.list.length, 'artist') : ''}</p><div class="artists">
+  <div><input id="artist-search" type="search" value="${esc(S.artistSearch)}" placeholder="Find an artist" aria-label="Find an artist"><ol class="list" id="artist-list">${d.list ? artistList(d.list) : failed}</ol></div>
+  <div>${d.page === undefined ? failed : artistDetail(d.page)}</div></div>`;
 
-// fetch every panel at once. allSettled so one slow or empty section can't
-// blank the dashboard - matters more now reads don't wait on the sync, since
-// early panels come back thin for real reasons.
-async function fetchPanels(user) {
-  const key = pickersKey();
-  const settled = await Promise.allSettled(PANELS.map(n => get(user, n, panelQs(n))));
-  if (settled.every(r => r.status === 'rejected')) throw new Error(settled[0].reason.message);
-  const d = {};
-  PANELS.forEach((n, i) => d[n] = settled[i].status === 'fulfilled' ? settled[i].value : null);
-  // `stale` = a picker moved while this was in flight, so d is a whole dashboard
-  // of rows for ranges nobody is looking at any more
-  return { d, failed: settled.filter(r => r.status === 'rejected').length,
-           stale: key !== pickersKey() };
-}
+// bar widths that make sense for the range: at least two bars, at most 400
+const seriesPeriods = () => ['day', 'week', 'month'].filter(p => { const n = historyDays() / {day: 1, week: 7, month: 30.4}[p]; return n >= 2 && n <= 400; });
+const seriesPeriod = () => { const ok = seriesPeriods(); return ok.includes(S.period) ? S.period : ok.includes(autoPeriod()) ? autoPeriod() : ok[0] || 'day'; };
 
-// while the background pull runs, poll for progress and redraw when it lands.
-// reads never block (routers/analytics.py _prepare), so this is what turns a
-// frozen spinner into a live count.
-let syncPoll = null;
-async function watchSync(user) {
-  clearInterval(syncPoll); syncPoll = null;
-  const stop = () => { clearInterval(syncPoll); syncPoll = null; };
-  let lastPhase = 'init';  // redraw the dashboard on each phase change, not every tick
+const months = n => n >= 55 ? count(Math.round(n / 30.4), 'month') : count(n, 'day');
+const spanWords = (a, b) => a.slice(0, 7) === b.slice(0, 7) ? `in ${monthYear(a)}`
+  : a.slice(0, 4) === b.slice(0, 4) ? `from ${monthName(a)} to ${monthYear(b)}` : `from ${monthYear(a)} to ${monthYear(b)}`;
+const clockTime = t => { const h = Number(t.slice(11, 13)); return `${h % 12 || 12}:${t.slice(14, 16)} ${h < 12 ? 'am' : 'pm'}`; };
 
-  // true while the pull is still going (keep polling), false once it's done or
-  // the user switched away
-  const tick = async () => {
-    if (user !== currentUser) return false;
-    let s;
-    try { s = await fetch(`${API}/sync/${enc(user)}/status`).then(r => r.json()); }
-    catch { return true; }  // transient; try again on the next tick
-    const phase = s.syncing ? (s.phase || 'pulling') : 'done';
-    // on any stage change redraw, so charts fill in as data lands
-    // (scrobbles done -> full charts, enrichment done -> hours & genres)
-    if (phase !== lastPhase) {
-      lastPhase = phase;
-      try {
-        const { d, stale } = await fetchPanels(user);
-        if (user === currentUser && !stale) { render(d); loadScrobbles(); }
-      } catch { /* keep what's on screen; still valid, just older */ }
-    }
-    if (user !== currentUser) return false;
-    if (phase === 'pulling') {
-      $('status').textContent = `pulling your history from Last.fm: ${Number(s.scrobbles).toLocaleString()} plays so far`;
-      return true;
-    }
-    if (phase === 'enriching') {
-      $('status').textContent = 'almost there: adding genres and play lengths in the background';
-      return true;
-    }
-    // done for now. null last_synced_at means the pull didn't finish, so what's
-    // shown is partial and the background job retries on its own.
-    $('status').textContent = s.last_synced_at
-      ? '' : 'sync didn’t finish; showing what loaded so far, it will keep trying.';
-    return false;
-  };
-
-  if (!(await tick())) return;
-  syncPoll = setInterval(async () => { if (!(await tick())) stop(); }, 2500);
-}
-
-$('form').addEventListener('submit', async e => {
-  e.preventDefault();
-  const user = $('user').value.trim();
-  if (!user) return;
-  $('status').textContent = 'loading…';
-  try {
-    // the one place that waits on the sync, blocking up to the server's budget
-    // so the first paint has something. a 404 means Last.fm doesn't know the
-    // handle (checked before any row is created) - say so and stop, don't fall
-    // through to a dashboard of empty panels.
-    const res = await fetch(`${API}/sync/${enc(user)}`, {method: 'POST'});
-    if (!res.ok) {
-      const body = await res.json().catch(() => ({}));
-      throw new Error(res.status === 404
-        ? `No Last.fm user named “${user}”. Check the spelling.`
-        : (body.detail || `sync failed (${res.status})`));
-    }
-    const { d, failed } = await fetchPanels(user);
-
-    currentUser = user;
-    $('export-csv').href = `${API}/analytics/${enc(user)}/export.csv`;
-    render(d);
-    Object.assign(hist, { sort: 'listened_at', dir: 'desc' });
-    setScrobbleFilter();
-    $('compat').innerHTML = ''; $('other').value = '';
-    $('seed-input').value = ''; loadSeedOptions(user);
-    document.querySelector('.mast-top').prepend(document.querySelector('.logo'));
-    document.querySelector('.mast-r').prepend($('form'), $('status'));
-    $('landing').hidden = true; $('app').hidden = false; switchTab('overview');
-    $('viewing').hidden = false;
-    $('viewing').innerHTML = `viewing <a href="${lfmUser(user)}" target="_blank" rel="noopener">${esc(user)} ↗</a> on Last.fm`;
-    $('foot-user').innerHTML = `<a href="${lfmUser(user)}" target="_blank" rel="noopener">${esc(user)}'s Last.fm</a>`;
-
-    $('status').textContent = failed ? `${failed} section(s) unavailable, try again shortly` : '';
-    watchSync(user);  // shows progress and redraws if the pull is still running
-  } catch (err) { $('status').textContent = 'could not load: ' + err.message; }
-});
-
-// match display. tag-cosine rarely clears ~0.5 even for a great fit, so the
-// bands are set against that, not a naive 0-100 read where everything looks
-// bad. heuristic, tune freely.
-const MATCH_FULL = 0.5;  // cosine treated as a full bar; the meter is a fraction of this
-const matchLabel = s => s >= 0.40 ? 'strong' : s >= 0.28 ? 'solid' : s >= 0.16 ? 'moderate' : 'loose';
-
-// sub-lines under the stat tiles, all from data the overview already fetched.
-// no extra requests.
-function drawStatSubs(streaks, discovery) {
-  const today = isoDate(new Date());   // browser-local, matching the ?tz= the queries bucketed in
-  const thisMonth = today.slice(0, 7);
-  // the series are oldest first and only hold months that HAVE plays, so the
-  // last row is the latest active month. early in a quiet month that is the
-  // month before, and calling it "this month" would be a lie.
-  const latest = rows => rows.length && String(rows[rows.length - 1].month).slice(0, 7) === thisMonth
-    ? rows[rows.length - 1] : null;
-
-  // a run counts as current if it reaches today or yesterday. you have not
-  // broken a streak at 9am, you just have not played yet.
-  const newest = streaks.reduce((best, r) => (!best || r.end_day > best.end_day ? r : best), null);
-  const run = newest && (newest.end_day === today || newest.end_day === addDays(today, -1))
-    ? newest.length_days : 0;
-  $('s-streak').textContent = !streaks.length ? ''   // no history yet, or still syncing
-    : run ? `current streak: ${run} ${run === 1 ? 'day' : 'days'}`
-    : 'no active streak';
-
-  const a = latest(discovery);
-  $('s-artists').textContent = a ? `${a.new_artists.toLocaleString()} new this month` : '';
-}
-
-function render(d) {
-  const report = d.report || [], streaks = d.streaks || [], discovery = d.discovery || [];
-  const clock = d.clock || [], hours = d.hours || [], loyalty = d.loyalty || [];
-  const summary = d.summary || [], binges = d.binges || [], songBinges = d['song-binges'] || [];
-  const tagShift = d['tag-shift'] || [];
-  const recs = d.recommendations
-    || {artists: [], songs_from_favorites: [], songs_from_new_artists: [], feedback: []};
-
-  $('t-plays').textContent = report.reduce((s, m) => s + m.plays, 0).toLocaleString();
-  $('t-hours').textContent = Math.round(hours.reduce((s, m) => s + Number(m.hours || 0), 0)).toLocaleString();
-  $('t-streak').textContent = streaks.length ? Math.max(...streaks.map(s => s.length_days)) : 0;
-  $('t-artists').textContent = discovery.reduce((s, m) => s + m.new_artists, 0).toLocaleString();
-  drawStatSubs(streaks, discovery);
-  renderHighlights(d.highlights);
-
-  drawPlays(report);
-  drawHours(hours);
-  drawClock(clock);
-  drawGenreClock(d['genre-clock'] || []);
-
-  renderGenres(tagShift);
-
-  renderLoyalty(loyalty);
-
-  const sm = summary.slice().reverse();  // newest month first
-  $('summary').innerHTML = sm.length ? `
-    <thead><tr><th style="width:26%">Month</th><th style="width:16%">Plays</th>
-      <th style="width:20%">New artists</th><th style="width:14%">Hours</th>
-      <th style="width:24%">Top genre</th></tr></thead>
-    <tbody>${sm.map(r => `<tr>
-      <td>${fmtBucket(r.month, 'month')}</td>
-      <td>${Number(r.plays).toLocaleString()}</td>
-      <td>${Number(r.new_artists).toLocaleString()}</td>
-      <td>${Math.round(Number(r.hours || 0)).toLocaleString()}</td>
-      <td>${r.top_genre ? genreBtn(r.top_genre) : '<span class="sub">no data</span>'}</td></tr>`).join('')}</tbody>`
-    : '<tbody><tr><td class="sub">no months yet</td></tr></tbody>';
-
-  renderBinges(songBinges, binges);
-
-  renderRecs(recs);
-}
-
-// --- For you -----------------------------------------------------------------
-
-// the current user's seeds and blocks, kept here so the modal and the rec list
-// can both show what state an artist is already in
-let feedback = [];
-
-const verdictOf = name => (feedback.find(f =>
-  f.artist_name.toLowerCase() === name.toLowerCase()) || {}).verdict;
-
-// both verdicts toggle: clicking the one that's already set clears it, so the
-// buttons are their own undo and the tuning list below isn't the only way back
-const fbButtons = name => {
-  const v = verdictOf(name);
-  return `<div class="fb">
-    <button data-artist="${esc(name)}" data-verdict="seed"${v === 'seed' ? ' class="on"' : ''}>More like this</button>
-    <button data-artist="${esc(name)}" data-verdict="block"${v === 'block' ? ' class="on"' : ''}>Not interested</button>
-  </div>`;
+// habit -> [heading, what it is, full sentence, short line]
+const HABITS = {
+  comebacks: ['Comebacks', 'Artists you dropped for two months or more, then came back to.',
+    h => `${count(h.plays_before, 'play')} ${spanWords(h.first_day, h.last_day)}, then nothing for ${months(h.gap_days)}. You came back in ${monthYear(h.return_day)} and played them ${num(h.plays_after)} times in 30 days.`,
+    h => `back in ${shortMonthYear(h.return_day)}, ${months(h.gap_days)} after you last played them`],
+  growers: ['Growers', 'Artists you barely touched for six months or more before they clicked.',
+    h => `First played in ${monthYear(h.first_day)}. They clicked in ${monthYear(h.click_day)}, ${months(h.wait_days)} later, and you're at ${count(h.total_plays, 'play')}.`,
+    h => `clicked in ${shortMonthYear(h.click_day)}, ${months(h.wait_days)} after the first play`],
+  instant_favorites: ['Instant favorites', 'New artists you played 20 times or more in the first week.',
+    h => `First played on ${longDate(h.first_day)}, then ${count(h.week_plays, 'play')} in a week. You're at ${num(h.total_plays)} now.`,
+    h => `${count(h.week_plays, 'play')} in the first week`],
+  one_song_artists: ['One-song artists', 'Artists where nearly every play is the same song.',
+    h => `${h.track_plays === h.total_plays ? `All ${num(h.total_plays)}` : `${num(h.track_plays)} of your ${num(h.total_plays)}`} plays are ${title(h.track_name)}.`,
+    h => `${h.track_plays === h.total_plays ? `all ${num(h.total_plays)}` : `${num(h.track_plays)} of ${num(h.total_plays)}`} plays are ${title(h.track_name)}`],
+  long_sessions: ['Longest sessions', 'Listening without a break of more than 20 minutes.',
+    h => `${count(h.plays, 'song')} over ${Number(h.hours)} hours, starting at ${clockTime(h.started)}.`,
+    h => `${count(h.plays, 'song')}, ${Number(h.hours)} hours`],
 };
-
-function renderRecs(recs) {
-  feedback = recs.feedback || [];
-
-  const gw = {};
-  recs.songs_from_new_artists.forEach(s => (gw[s.artist_name] = gw[s.artist_name] || []).push(s.track_name));
-  $('recs').innerHTML = recs.artists.map((a, i) => {
-    // absolute cosine (0-1), not scaled to the batch best. the old "% match"
-    // divided by the top score, so #1 was always 100% even when the whole batch
-    // was weak. now the bar is a fraction of MATCH_FULL and the label is the
-    // real band + value.
-    const pct = Math.min(100, Math.round(100 * a.score / MATCH_FULL));
-    const tracks = (gw[a.artist_name] || []).slice(0, 3);
-    const gwHtml = tracks.length
-      ? `<div class="gw"><b>Start with</b> ${tracks.map(t => trackLink(a.artist_name, t)).join(' · ')}</div>` : '';
-    return `<div class="rec"><div class="rk">${String(i + 1).padStart(2, '0')}</div><div>
-      <div class="name">${artistBtn(a.artist_name)}</div>
-      <div class="match"><span class="meter"><span style="width:${pct}%"></span></span>
-        <span class="pct" title="cosine similarity of genre tags, 0 to 1">${matchLabel(a.score)} · ${a.score.toFixed(2)}</span></div>
-      ${gwHtml}${fbButtons(a.artist_name)}</div></div>`;
-  }).join('') || emptyMsg('recommendations are computed on a schedule, check back shortly');
-
-  // same numbered .rec skeleton as "Artists to explore" so both For-you columns
-  // read as one thing: rank, title line, muted sub-line
-  $('deepcuts').innerHTML = recs.songs_from_favorites.map((s, i) => `
-    <div class="rec"><div class="rk">${String(i + 1).padStart(2, '0')}</div><div>
-      <div class="name">${trackLink(s.artist_name, s.track_name)}</div>
-      <div class="recby">${artistBtn(s.artist_name)}</div></div></div>`
-  ).join('') || emptyMsg('nothing yet, computed on a schedule');
-
-  $('tune-block').hidden = !feedback.length;
-  $('tune').innerHTML = feedback.map(f =>
-    `<span><b>${f.verdict === 'seed' ? 'more like' : 'blocked'}</b> ${esc(f.artist_name)}
-      <button data-artist="${esc(f.artist_name)}" title="remove" aria-label="stop tuning on ${esc(f.artist_name)}">×</button></span>`
-  ).join('');
+function habits(found) {
+  const names = Object.keys(HABITS).filter(k => found[k]);
+  if (!names.length) return empty('None yet. These show up as your history grows.');
+  return `<div class="habits">${names.map(k => {
+    const [heading, why, full, short] = HABITS[k], rows = found[k], open = S.open.has(k);
+    const name = h => h.artist_name ? artistBtn(h.artist_name) : longDate(h.started);
+    return `<div><h3>${heading}</h3><p class="why">${why}</p>${open
+      ? `<ul>${rows.map(h => `<li><b>${name(h)}</b>, ${keep(short(h))}</li>`).join('')}</ul>`
+      : `<p class="full"><b>${name(rows[0])}</b>${keep(full(rows[0]))}</p>`}
+      ${rows.length > 1 ? toggle(k, 'Show less', `Show ${rows.length - 1} more`) : ''}</div>`; }).join('')}</div>`;
 }
 
-// verdict null clears. refetching the whole panel afterwards rather than
-// patching the DOM, because a block deletes the cached row server side and the
-// list has to come back without it.
-// btn is null when the seed came from the box below rather than a rec's buttons
-async function sendFeedback(btn, artist, verdict) {
-  if (!currentUser) return;
-  const qs = `?artist=${enc(artist)}` + (verdict ? `&verdict=${verdict}` : '');
-  const box = btn && btn.closest('.fb');
-  try {
-    await fetch(`${API}/analytics/${enc(currentUser)}/feedback${qs}`,
-                {method: verdict ? 'POST' : 'DELETE'});
-    renderRecs(await get(currentUser, 'recommendations'));
-  } catch { /* leave what's on screen; the click just didn't land */ }
-  // renderRecs replaces the rec list wholesale, so a button in it is already
-  // gone. one in the artist modal isn't, and redrawing the pair (rather than
-  // just the button clicked) is what turns the other one off when a verdict
-  // replaces the opposite verdict.
-  if (box && box.isConnected) box.outerHTML = fbButtons(artist);
-  else if (btn) btn.disabled = false;
+// a week from another year shows its year instead of its day
+const weekOf = start => (daysBetween(toDate(start), today()) > 330 ? shortMonthYear : shortMonthDay)(start);
+const repeatChart = (rows, kind, label) => rows == null ? failed : !rows.length ? empty(`No ${kind === 'track' ? 'song' : 'album'} played three times in a week.`)
+  : `<div class="chart week"><div class="hd"><span>${label}</span><span>Week of</span><span class="r">Plays</span></div><ol>${rows.slice(0, S.open.has('repeat') ? 12 : 5).map(r =>
+    chartRow(0, titleBtn(kind, r.artist_name, r.track_name || r.album_name), r.peak_plays, {by: r.artist_name, cell: `<span class="soft">${weekOf(r.week_start)}</span>`})).join('')}</ol></div>`;
+
+function trends(d) {
+  const period = seriesPeriod(), hours = S.measure === 'hours';
+  const longer = Math.max((d.songs || []).length, (d.albums || []).length) > 5;
+  return `${rangeRow()}${countRow(d.totals)}
+    ${part('Over time', d.series, rows => `<div class="picks">${buttons('Measure', 'measure', [['plays', 'Plays'], ['hours', 'Hours']], S.measure)}
+      ${buttons('Bar width', 'period', seriesPeriods().map(p => [p, {day: 'Daily', week: 'Weekly', month: 'Monthly'}[p]]), period)}</div>
+      ${barChart(rows.map(r => ({start: r.month, value: r[S.measure]})), period, {unit: hours ? 'hour' : 'play'})}
+      ${hours ? '<p class="sub" style="margin-top: 8px">Last.fm has no length for some songs, so the real number is a little higher.</p>' : ''}`)}
+    ${section('On repeat', `<p class="sub">What you played most in a single week.</p><div class="pair">${repeatChart(d.songs, 'track', 'Song')}${repeatChart(d.albums, 'album', 'Album')}</div>
+      ${longer ? toggle('repeat', 'Show less', 'Show more') : ''}`)}
+    ${part('Habits', d.habits, habits)}
+    ${part('Every month', d.months, rows => `<table><colgroup><col><col style="width: 68px"><col style="width: 96px"><col style="width: 62px"><col class="wide" style="width: 28%"></colgroup>
+      <thead><tr><th>Month</th><th class="r">Plays</th><th class="r">New artists</th><th class="r">Hours</th><th class="wide gap">Top genre</th></tr></thead>
+      <tbody>${rows.slice().reverse().slice(0, S.open.has('months') ? undefined : 12).map(r => `<tr><td><button type="button" class="lk" data-start="${r.month}" data-period="month" data-lifetime>${monthYear(r.month)}</button></td><td class="r num">${num(r.plays)}</td>
+        <td class="r num">${num(r.new_artists)}</td><td class="r num">${num(Math.round(r.hours))}</td><td class="wide gap">${r.top_genre ? genreBtn(r.top_genre) : '<span class="soft">none yet</span>'}</td></tr>`).join('')}</tbody></table>
+      ${rows.length > 12 ? toggle('months', 'Show the last 12', `Show all ${rows.length} months`, 'margin-top: 14px') : ''}`)}`;
 }
 
-// the user's own played artists, offered as native datalist suggestions. loaded
-// once per user: it's a plain name list, and <datalist> filters as you type
-// without a keystroke round trip or any dropdown code of our own.
-async function loadSeedOptions(user) {
-  let names = [];
-  try { names = await get(user, 'artists', 'limit=500'); } catch { return; }
-  $('seed-list').innerHTML = names.map(n => `<option value="${esc(n)}">`).join('');
-}
-
-// a seed doesn't have to be an artist you've played - "find me more like this"
-// works just as well for one you only know of - so free text is accepted and the
-// suggestions are only a convenience.
-$('seed-form').addEventListener('submit', async e => {
-  e.preventDefault();
-  const name = $('seed-input').value.trim();
-  if (!name || !currentUser) return;
-  $('seed-input').value = '';
-  await sendFeedback(null, name, 'seed');
-});
-
-document.addEventListener('click', e => {
-  const rate = e.target.closest('.fb button');
-  if (rate) {
-    rate.disabled = true;   // one pending write per button, it's a round trip
-    return sendFeedback(rate, rate.dataset.artist,
-                        rate.classList.contains('on') ? null : rate.dataset.verdict);
-  }
-  const drop = e.target.closest('.tune button');
-  if (drop) { drop.disabled = true; return sendFeedback(drop, drop.dataset.artist, null); }
-});
-
-function rankRow(kHtml, frac, valText) {
-  const w = Math.max(2, Math.round(100 * frac));
-  return `<div class="row"><span class="k">${kHtml}</span>
-    <span class="meter"><span style="width:${w}%"></span></span><span class="v">${esc(valText)}</span></div>`;
-}
-
-// one render path per bar chart, so a period change and a full draw agree - the
-// same reason renderGenres/renderLoyalty/renderBinges exist.
-function drawPlays(report) {
-  const p = period.report;
-  barChart('bars', 'bar-labels', (report || []).slice(-12), m => m.plays, p);
-  $('bars-cap').textContent = `by ${p}, last 12`;
-  $('bars-note').textContent = `Click a bar to see that ${p}'s scrobbles.`;
-}
-
-function drawHours(hours) {
-  const p = period.hours;
-  barChart('hbars', 'hbar-labels', (hours || []).slice(-12), m => Number(m.hours || 0), p);
-  $('hbars-cap').textContent = `by ${p}, last 12`;
-  $('hbars-note').textContent = `Click a bar for that ${p}. Numbers are likely `
-    + `slightly lower than reality, since Last.fm has no stored length for some `
-    + `tracks, which count as zero.`;
-}
-
-function barChart(barsId, labelsId, rows, valOf, p) {
-  const max = Math.max(...rows.map(valOf), 1);
-  $(barsId).innerHTML = rows.map(r => {
-    const v = valOf(r), h = Math.round(100 * v / max);
-    const label = Number.isInteger(v) ? v.toLocaleString() : v;
-    // data-period travels with the bar so a click knows how wide its bucket is,
-    // rather than reading a picker that may have moved on since the draw
-    return `<div class="col" data-week="${esc(r.month)}" data-period="${p}" title="${esc(fmtBucket(r.month, p))}: ${label}"><span class="bar" style="height:${h}%"><span class="v">${label}</span></span></div>`;
-  }).join('');
-  $(labelsId).innerHTML = rows.map(r => `<span>${esc(fmtBucket(r.month, p))}</span>`).join('');
-}
-
-// must match PART_NAMES in queries/analytics.py, index order included: a
-// clicked cell becomes a date:/part: search and the backend rebuilds the same
-// buckets.
-const PARTS = ['night', 'morning', 'afternoon', 'evening'];
-const PART_HOURS = ['12-6am', '6am-12pm', '12-6pm', '6pm-12am'];
-const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
-// counts -> 5 levels (0 = empty, then quartered against the busiest cell), the
-// contributions-graph convention
-const heatLevel = (n, max) => n <= 0 ? 0 : Math.min(4, 1 + Math.floor((n / max) * 3.999));
-
-let lastClockRows = null;  // cached so a window resize can rescale without a refetch
-
-function drawClock(rows) {
-  lastClockRows = rows;
-  // rows: {day: 'YYYY-MM-DD', part: 0-3, plays}. only non-empty (day,part) come
-  // back, the grid below fills in every day so gaps stay visible.
-  const byCell = {}; let cmax = 1;
-  rows.forEach(r => { byCell[r.day + '|' + r.part] = r.plays; cmax = Math.max(cmax, r.plays); });
-
-  // walk every day from the first with plays to today, so idle days are empty
-  // columns instead of missing ones
-  const dates = Object.keys(byCell).map(k => k.split('|')[0]).sort();
-  if (!dates.length) { $('clock').innerHTML = emptyMsg('no plays yet'); return; }
-  const start = new Date(dates[0] + 'T00:00:00'), today = new Date(isoDate(new Date()) + 'T00:00:00');
-  const cols = [];
-  for (let d = new Date(start); d <= today; d.setDate(d.getDate() + 1)) cols.push(new Date(d));
-
-  const rowLabels = PARTS.map((p, i) =>
-    `<span title="${PART_HOURS[i]}">${p}</span>`).join('');
-
-  // month ruler: label a column only where the month changes, so "Jun ... Jul"
-  // sits above the first day of each
-  let lastMonth = -1;
-  const months = cols.map(d => {
-    const m = d.getMonth(), show = m !== lastMonth; lastMonth = m;
-    return `<span>${show ? MONTHS[m] : ''}</span>`;
-  }).join('');
-
-  const days = cols.map(d => {
-    const iso = isoDate(d);
-    const cells = PARTS.map((p, i) => {
-      const n = byCell[iso + '|' + i] || 0;
-      const lvl = heatLevel(n, cmax);
-      const label = `${WEEKDAY[d.getDay()]} ${MONTHS[d.getMonth()]} ${d.getDate()} · ${p} (${PART_HOURS[i]}) · ${n} play${n === 1 ? '' : 's'}`;
-      return `<button class="hm-cell" type="button" data-lvl="${lvl}"
-        data-date="${iso}" data-part="${p}" data-tip="${label}"></button>`;
-    }).join('');
-    return `<div class="hm-col">${cells}</div>`;
-  }).join('');
-
-  // size cells to fill the width on a short history, cap (and scroll) on a long
-  // one, so 7 weeks aren't a small strip in an empty container. 58px row-label
-  // column + 8px gap + 3px between columns.
-  const GAP = 3, ROWLABELS = 58 + 8, MIN = 13, MAX = 30;
-  const avail = ($('clock').clientWidth || 900) - ROWLABELS;
-  const fit = Math.floor((avail - (cols.length - 1) * GAP) / cols.length);
-  const hc = Math.max(MIN, Math.min(MAX, fit));
-  // even at max cell size a tiny history won't fill the row, so center it
-  // rather than leave it stranded on the left
-  const naturalW = cols.length * hc + (cols.length - 1) * GAP;
-  const center = naturalW < avail ? 'justify-content:center' : '';
-
-  // arrows only when it overflows; a centered strip has nowhere to go
-  const arrow = (dir, glyph) => center ? ''
-    : `<button class="hm-arrow" type="button" data-dir="${dir}" aria-label="scroll ${dir < 0 ? 'back' : 'forward'}">${glyph}</button>`;
-  $('clock').innerHTML = `<div class="hm" style="--hc:${hc}px">
-      <div class="hm-rowlabels">${rowLabels}</div>
-      ${arrow(-1, '‹')}
-      <div class="hm-scroll"><div class="hm-months" style="${center}">${months}</div>
-        <div class="hm-days" style="${center}">${days}</div></div>
-      ${arrow(1, '›')}
-    </div>
-    <div class="hm-legend">Less <i data-lvl="1"></i><i data-lvl="2"></i><i data-lvl="3"></i><i data-lvl="4"></i> More</div>`;
-  $('clock-cap').textContent = `by day & part of day · ${TZ_LABEL}`;
-  // pin to the newest day, the end you care about on a long history
-  if (!center) {
-    const sc = $('clock').querySelector('.hm-scroll');
-    // instant, not the smooth scroll the arrows use: this is the initial
-    // position, not a movement to watch
-    if (sc) { sc.style.scrollBehavior = 'auto'; sc.scrollLeft = sc.scrollWidth; sc.style.scrollBehavior = ''; }
-    updateClockArrows();
-  }
-}
-
-// grey out an arrow at the end it can't move past, so the strip's extent is
-// visible now that there's no scrollbar to show it. `at` is where the strip is
-// a smooth scroll is still animating when the click handler calls this, so
-// reading scrollLeft would judge the buttons on the old position and leave the
-// one you just moved away from disabled.
-function updateClockArrows(at) {
-  const sc = $('clock').querySelector('.hm-scroll');
-  if (!sc) return;
-  const x = typeof at === 'number' ? at : sc.scrollLeft;
-  const back = $('clock').querySelector('.hm-arrow[data-dir="-1"]');
-  const fwd = $('clock').querySelector('.hm-arrow[data-dir="1"]');
-  if (back) back.disabled = x <= 0;
-  // 1px of slack: scrollLeft is fractional at non-integer zoom and never lands
-  // exactly on the maximum
-  if (fwd) fwd.disabled = x >= sc.scrollWidth - sc.clientWidth - 1;
-}
-
-$('clock').addEventListener('click', e => {
-  const arrow = e.target.closest('.hm-arrow');
-  if (!arrow) return;
-  const sc = $('clock').querySelector('.hm-scroll');
-  // about half a screen a press, enough to be worth the click and little enough
-  // to keep your place
-  const step = Number(arrow.dataset.dir) * Math.round(sc.clientWidth * 0.5);
-  const target = Math.max(0, Math.min(sc.scrollLeft + step, sc.scrollWidth - sc.clientWidth));
-  sc.scrollBy({left: step});
-  updateClockArrows(target);
-});
-// wheel and trackpad move it too, and those come with no target to predict
-$('clock').addEventListener('scroll', () => updateClockArrows(), true);
-
-// genre routine: weekday x part grid, one cell per slot, showing the genre that
-// slot is mostly made of. sibling to the listening clock but a different
-// question on purpose - the clock is one column per real date ("what did I do
-// on the 14th"), this collapses every Friday evening you've ever had into one
-// square ("what is a Friday evening for me"). same buckets either way.
-function drawGenreClock(rows) {
-  const box = $('genre-clock');
-  if (!rows.length) { box.innerHTML = emptyMsg('no genre data yet'); return; }
-
-  // rows are (weekday, part, tag, plays), already ordered plays desc within a
-  // cell, so the first tag seen for a cell is the dominant one
-  const cells = {};
-  let cmax = 1;
+const noGenres = empty('No genres for these dates yet.');
+function weekGrid(rows) {
+  const cells = new Map();
   rows.forEach(r => {
-    const k = r.weekday + '|' + r.part;
-    const c = cells[k] || (cells[k] = { total: 0, tags: [] });
-    c.total += r.plays;
-    if (c.tags.length < 3) c.tags.push(`${r.tag} ${r.plays}`);
-    if (!c.top || r.plays > c.top.plays) c.top = r;
-    cmax = Math.max(cmax, c.total);
+    const key = `${r.part}|${r.weekday}`, c = cells.get(key) || {total: 0, tags: []};
+    c.total += r.plays; c.tags.push([r.plays, r.tag]); cells.set(key, c);
   });
-
-  const head = ['<span></span>', ...WEEKDAY.map(d => `<span class="hd">${d}</span>`)].join('');
-  const body = PARTS.map((part, pi) => {
-    const label = `<span class="lbl" title="${PART_HOURS[pi]}">${part}</span>`;
-    const row = WEEKDAY.map((dayName, wd) => {
-      const c = cells[wd + '|' + pi];
-      if (!c) return `<button class="gm-cell" type="button" data-lvl="0" disabled></button>`;
-      // "tagged" on purpose - this grid inner-joins primary_tag, so an untagged
-      // artist's plays are missing here but do show up in the rows a click
-      // lands on. ~1% of plays, but the label shouldn't overstate.
-      const tip = `${dayName} · ${part} (${PART_HOURS[pi]}) · ${c.total} tagged play${c.total === 1 ? '' : 's'} · ${c.tags.join(', ')}`;
-      return `<button class="gm-cell" type="button" data-lvl="${heatLevel(c.total, cmax)}"
-        data-day="${dayName}" data-part="${part}" data-tip="${esc(tip)}">${esc(c.top.tag)}</button>`;
-    }).join('');
-    return label + row;
-  }).join('');
-  box.innerHTML = `<div class="gm">${head}${body}</div>`;
+  if (!cells.size) return noGenres;
+  const max = Math.max(...[...cells.values()].map(c => c.total));
+  return `<div class="week-grid"><span></span>${WEEKDAYS.map(w => `<span>${w.slice(0, 3)}</span>`).join('')}${PARTS.map(({name}, p) => `<span>${capital(name)}</span>${WEEKDAYS.map((w, i) => {
+    const c = cells.get(`${p}|${i}`);
+    if (!c) return `<button type="button" disabled aria-label="${w} ${name}: no plays"></button>`;
+    // two bands of ink, so the words stay readable on both
+    const share = c.total / max, strong = share > .45, ink = Math.round(strong ? 80 + 20 * (share - .45) / .55 : 5 + 10 * share / .45);
+    const say = `${w} ${name}: ${count(c.total, 'play')} with a genre. ${c.tags.sort((a, b) => b[0] - a[0]).slice(0, 3).map(t => `${t[1]} ${num(t[0])}`).join(', ')}`;
+    return `<button type="button" data-weekday="${w}" data-part="${name}" title="${esc(say)}" aria-label="${esc(say)}" style="--v: ${ink}%; color: var(--${strong ? 'p' : 'k'})">${esc(c.tags[0][1])}</button>`; }).join('')}`).join('')}</div>`;
 }
 
-// same jump-to-Scrobbles as the listening clock but filtered by weekday, not a
-// date. day: and part: already exist as search terms, so you land on exactly
-// the rows the cell counted.
-$('genre-clock').addEventListener('click', e => {
-  const cell = e.target.closest('.gm-cell[data-day]');
-  if (!cell || cell.dataset.lvl === '0') return;
-  const query = `day:${cell.dataset.day} part:${cell.dataset.part}`;
-  gotoScrobbles({search: query});
-});
+// rows of [name, share of the widest bar, number]
+const meters = rows => `<ul>${rows.map(([name, share, number]) => `<li class="meter"><span>${name}</span><i style="width: ${100 * share}%"></i><span class="num">${number}</span></li>`).join('')}</ul>`;
 
-// rescale the heatmap on resize (debounced) so cells keep filling the width
-let clockResize = null;
-window.addEventListener('resize', () => {
-  if (!lastClockRows) return;
-  clearTimeout(clockResize);
-  clockResize = setTimeout(() => drawClock(lastClockRows), 150);
-});
+function taste(d) {
+  return `${rangeRow()}${countRow(d.totals)}<div class="pair">${part('Genres', d.genres, rows => {
+    const by = new Map(); rows.forEach(r => by.set(r.tag, (by.get(r.tag) || 0) + r.plays));
+    const top = [...by].sort((a, b) => b[1] - a[1]).slice(0, 14);
+    return `<p class="sub">Pick one to see its songs.</p>${top.length ? meters(top.map(([tag, plays]) => [genreBtn(tag), plays / top[0][1], num(plays)])) : noGenres}`; })}
+    ${part('Regulars', d.regulars, rows => `<p class="sub">Days you played them, out of days since the first play.</p>${rows.length
+      ? meters(rows.slice(0, 14).map(r => [artistBtn(r.artist_name), r.active_days / r.days_since_first_play, `${num(r.active_days)} of ${num(r.days_since_first_play)}`])) : empty('Nobody with five plays over two days here.')}`)}</div>
+    ${part('Your week in genres', d.grid, rows => `<p class="sub">Your most played genre at each time of the week. Stronger color is more plays.<br>${keep('Mornings start at 5 am, afternoons at noon and nights at 8 pm.')}</p>${weekGrid(rows)}`)}
+    <p class="key" style="margin-top: 0">Genres come from tags Last.fm listeners give an artist, so they aren't official.</p>`;
+}
 
-// one reused tooltip element, shown on hover with no delay (native title= waits
-// ~1s). sits above the hovered cell.
-const hmTip = document.createElement('div');
-hmTip.className = 'hm-tip';
-document.body.appendChild(hmTip);
-const TIP_CELL = '.hm-cell[data-tip], .gm-cell[data-tip]';  // both heatmaps
-document.body.addEventListener('mouseover', e => {
-  const cell = e.target.closest(TIP_CELL);
-  if (!cell) return;
-  const r = cell.getBoundingClientRect();
-  hmTip.textContent = cell.dataset.tip;
-  hmTip.style.left = (r.left + r.width / 2) + 'px';
-  hmTip.style.top = r.top + 'px';
-  hmTip.classList.add('on');
-});
-document.body.addEventListener('mouseout', e => {
-  if (e.target.closest(TIP_CELL)) hmTip.classList.remove('on');
-});
-// the strip scrolls, so hide the tip rather than let it drift
-$('clock').addEventListener('scroll', () => hmTip.classList.remove('on'), true);
+const verdictOf = name => (S.feedback.find(f => f.artist_name.toLowerCase() === name.toLowerCase()) || {}).verdict;
+// both verdicts toggle, so the buttons are their own undo
+const rateButtons = name => [['seed', 'More like this'], ['block', 'Not interested']].map(([v, label]) =>
+  `<button type="button" class="btn" data-verdict="${v}" aria-pressed="${verdictOf(name) === v}">${label}</button>`).join('');
+// genre-tag cosine rarely clears 0.5 even for a great fit, so the bands are set
+// against that rather than read as a percentage
+const matchWord = s => s >= .40 ? 'Strong match' : s >= .28 ? 'Good match' : s >= .16 ? 'Fair match' : 'Loose match';
 
-// clicking a block jumps to Scrobbles pre-filtered to that day + part
-$('clock').addEventListener('click', e => {
-  const cell = e.target.closest('.hm-cell[data-date]');
-  if (!cell || cell.dataset.lvl === '0') return;
-  const query = `date:${cell.dataset.date} part:${cell.dataset.part}`;
-  gotoScrobbles({search: query});
-});
+function forYou(d) {
+  const recs = d.recs;
+  if (!recs) return `<div style="padding-top: 20px">${failed}</div>`;
+  const start = new Map();
+  recs.songs_from_new_artists.forEach(s => start.set(s.artist_name, [...(start.get(s.artist_name) || []), s.track_name]));
+  // twenty rows that all say "Strong match" say nothing
+  const varied = new Set(recs.artists.map(a => matchWord(a.score))).size > 1;
+  const picks = (verdict, label) => { const list = S.feedback.filter(f => f.verdict === verdict); return list.length ? `<p class="sub" style="margin: 12px auto 6px">${label}</p>
+    <div class="chips">${list.map(f => `<button type="button" data-unrate="${esc(f.artist_name)}" aria-label="Remove ${esc(f.artist_name)}">${esc(f.artist_name)} ×</button>`).join('')}</div>` : ''; };
+  const wait = empty('These are worked out on a schedule. Check back in a while.');
+  return `<div style="padding-top: 22px"><div class="pair"><section class="sec"><h2>Artists to try</h2>
+      <form id="seed" style="justify-content: center; margin-bottom: 4px"><input name="artist" list="played" placeholder="Add an artist you want more of" aria-label="Add an artist you want more of" autocomplete="off" style="width: 250px"><button>Add</button></form>
+      <p class="sub" style="margin-top: 6px">Any artist works, even one you haven't played.</p>
+      ${recs.artists.length ? `<ol class="recs">${recs.artists.map((a, i) => `<li><span class="rank">${i + 1}</span><span style="display: flex; min-width: 0; font-weight: 600">${artistBtn(a.artist_name)}</span><span class="soft" title="How closely their genres match yours: ${a.score.toFixed(2)} out of 1">${varied ? matchWord(a.score) : ''}</span>
+        ${start.has(a.artist_name) ? `<span class="sub2">Start with ${start.get(a.artist_name).slice(0, 3).map(t => trackLink(a.artist_name, t)).join(', ')}</span>` : ''}
+        <span class="btns" data-rate="${esc(a.artist_name)}">${rateButtons(a.artist_name)}</span></li>`).join('')}</ol>` : wait}</section>
+    <section class="sec"><h2>Songs you've missed</h2><p class="sub">By artists you already play.</p>
+      ${recs.songs_from_favorites.length ? `<ol class="recs">${recs.songs_from_favorites.map((s, i) => `<li><span class="rank">${i + 1}</span><span class="cut">${trackLink(s.artist_name, s.track_name)}</span><span></span><span class="sub2" style="display: flex">${artistBtn(s.artist_name)}</span></li>`).join('')}</ol>` : wait}</section></div>
+    ${S.feedback.length ? section('Your picks', `<p class="sub">Your lists rebuild on a schedule, so changes show up on the next one. Remove a pick and that artist goes back to being judged on your plays.</p>
+      ${picks('seed', 'More like')}${picks('block', 'Not interested in')}`) : ''}</div>`;
+}
 
-// clicks: artist -> modal, genre -> modal, bar -> that week's scrobbles
-document.body.addEventListener('click', e => {
-  const item = e.target.closest('.most-played');
-  if (item) return gotoMostPlayed(item.dataset);
-  const art = e.target.closest('.artist');
-  if (art) { e.preventDefault(); return openArtist(art.dataset.name); }
-  const gen = e.target.closest('.genre');
-  if (gen) { e.preventDefault(); return openGenre(gen.dataset.genre); }
-  const col = e.target.closest('.chart .col[data-week]');
-  if (col) return gotoBucket(col.dataset.week, col.dataset.period);
-});
+async function rate(artist, verdict, button) {
+  const user = S.user, q = new URLSearchParams({artist, ...(verdict ? {verdict} : {})});
+  try {
+    const r = await fetch(`${API}/analytics/${enc(user)}/feedback?${q}`, {method: verdict ? 'POST' : 'DELETE'});
+    if (user !== S.user) return;
+    if (!r.ok) throw new Error(String(r.status));
+    // refetch rather than patch: a block also drops the row server side
+    cache.delete(`${API}/analytics/${enc(user)}/recommendations?`);
+    await get('recommendations');
+    if (user === S.user) show();
+  } catch {
+    if (user !== S.user) return;
+    if (button) button.disabled = false;
+    $('status').textContent = "That didn't save. Try again.";
+  }
+}
 
-// modal
-$('modal-close').addEventListener('click', closeModal);
-$('modal').addEventListener('click', e => { if (e.target === $('modal')) closeModal(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
-function closeModal() { $('modal').hidden = true; }
+function compareTab() {
+  const c = S.compare, you = esc(S.user), them = c && esc(c.other);
+  const form = `<form id="compare" style="justify-content: center; margin: 24px 0 8px"><input name="other" value="${them || ''}" placeholder="Another Last.fm username" aria-label="Compare with" autocomplete="off" autocapitalize="none" spellcheck="false" style="width: 230px"><button>Compare</button></form>
+    <p class="sub">Any Last.fm username works. Someone new takes a moment to load.</p>`;
+  if (!c) return form;
+  if (c.message) return form + empty(esc(c.message));
+  const r = c.result, table = (heading, first, rows) => section(heading, rows.length ? `<table><colgroup><col><col style="width: 88px"><col style="width: 100px"></colgroup><thead><tr><th>${first}</th><th class="r cut">${you}</th><th class="r cut">${them}</th></tr></thead><tbody>${rows.join('')}</tbody></table>` : empty('Nothing in common yet.'));
+  const tagRow = t => `<tr><td>${genreBtn(t.tag)}</td><td class="r num">${t.a_pct}%</td><td class="r num">${t.b_pct}%</td></tr>`;
+  return `${form}${r.pending ? `<p class="sub">Still loading ${them}'s history. Artists are ready, and genres and the score fill in shortly, so compare again in a moment.</p>` : ''}
+    <p class="big">${Math.round(r.score)}%</p><p class="count">match, with ${count(r.shared_artist_count, 'artist')} in common</p>
+    <div class="pair">${table('Shared artists', 'Plays', r.shared_artists.slice(0, 10).map(a => `<tr><td>${artistBtn(a.artist_name)}</td><td class="r num">${num(a.a_plays)}</td><td class="r num">${num(a.b_plays)}</td></tr>`))}
+    ${table('Shared genres', 'Share of plays', r.shared_tags.slice(0, 10).map(tagRow))}</div>${table('Where you differ', 'Share of plays', r.divergent_tags.slice(0, 8).map(tagRow))}`;
+}
 
-async function openArtist(name) {
-  if (!currentUser) return;
-  $('modal-body').innerHTML = `<h3>${esc(name)}</h3><p class="plays">loading…</p>`;
-  $('modal').hidden = false;
-  let a;
-  try { a = await get(currentUser, 'artist', `name=${enc(name)}`); }
-  catch { a = {name, plays: 0, tags: [], top_tracks: []}; }
-  const chips = a.tags.length ? `<div class="chips">${a.tags.map(t => `<span class="chip">${esc(t.tag)}</span>`).join('')}</div>` : '';
-  const tracks = a.top_tracks.length
-    ? `<h4>Popular tracks</h4><ol>${a.top_tracks.map(t => `<li>${trackLink(a.name, t)}</li>`).join('')}</ol>` : '';
-  const played = a.plays ? `${a.plays.toLocaleString()} plays in this library` : 'not in this library yet';
-  // the same two controls as a recommendation, so any artist on the page can be
-  // pointed at or away from, not just the ones already being recommended
-  $('modal-body').innerHTML = `<h3>${esc(a.name)}</h3><p class="plays">${played}</p>${chips}
-    ${fbButtons(a.name)}${tracks}
-    <a class="lfm" href="${lfmArtist(a.name)}" target="_blank" rel="noopener">Open on Last.fm ↗</a>`;
+// always the whole history. a drill-down from a chart arrives as `filter`, shown
+// above the table with a way out.
+const freshPlays = (size = 50) => ({search: '', filter: null, sort: 'listened_at', dir: 'desc', size, offset: 0});
+let P = freshPlays(), tipsOpen = false;
+const COLUMNS = [['listened_at', 'When'], ['track_name', 'Song'], ['artist_name', 'Artist'], ['album_name', 'Album']];
+const width = {listened_at: 19, track_name: 33, artist_name: 25, album_name: 23};  // percent
+const MIN_WIDTH = 9;
+const TIPS = [['artist:Logic', 'an artist'], ['track:Alright', 'a song title'], ['album:Nostalgia', 'an album'], ['year:2026', 'a calendar year'],
+  ['month:january', 'a month, any year'], ['date:2026-07-15', 'one day'], ['day:friday', 'a weekday, every week'], ['part:night', '8 pm to 5 am. morning and afternoon work too'],
+  ['hour:21-23', 'hours, on a 24 hour clock'], ['artist:"Tyler, the Creator"', 'quotes keep spaces together']];
+
+function playsTab() {
+  return `<div class="tools"><form id="play-search"><input name="q" value="${esc(P.search)}" placeholder="Search, or filter" aria-label="Search plays" autocomplete="off"><button>Search</button></form>
+      <button type="button" class="btn" data-tips aria-expanded="${tipsOpen}" aria-controls="tips">Search tips</button><a class="btn" href="${API}/analytics/${enc(S.user)}/export.csv" download title="Every play you have, whatever is filtered here. Times are in UTC.">Download CSV</a></div>
+    <div class="tips" id="tips" ${tipsOpen ? '' : 'hidden'}><p>Plain words match a song or artist. Narrow it down with filters, and mix as many as you like. Pick one to try it.</p>
+      <dl>${TIPS.map(([q, what]) => `<dt><button type="button" class="lk" data-try="${esc(q)}">${esc(q)}</button></dt><dd>${what}</dd>`).join('')}</dl>
+      <p class="soft">Clicking a bar or a heatmap square on another tab brings you here with those plays.</p></div>
+    <p class="count" id="play-count"></p><table id="plays"></table>
+    <div class="pager"><button type="button" class="btn" data-page="-1">Previous</button><button type="button" class="btn" data-page="1">Next</button><span class="num" id="play-range"></span>
+      <span>Rows <button type="button" class="btn" data-size="50">50</button> <button type="button" class="btn" data-size="200">200</button></span></div>`;
+}
+
+let playsRequest = 0;
+async function loadPlays() {
+  const mine = ++playsRequest, f = P.filter || {}, search = [P.search, f.search].filter(Boolean).join(' ');
+  const params = {tz: TZ, search, limit: P.size, offset: P.offset, sort: P.sort, dir: P.dir};
+  for (const k of ['start', 'end', 'days', 'artist', 'track', 'album']) if (f[k]) params[k] = f[k];
+  let data;
+  try { data = await get('scrobbles', params); } catch { data = null; }
+  if (mine !== playsRequest || S.tab !== 'Plays') return;
+  const reset = P.filter || P.search ? ' <button type="button" class="lk" data-reset style="font-size: 17px">Show all plays</button>' : '';
+  if (!data) { $('play-count').innerHTML = `Plays didn't load. Try again in a moment.${reset}`; return; }
+  $('play-count').innerHTML = `${count(data.total, 'play')}${f.label ? ` ${f.label}` : ''}${P.search ? ` matching “${esc(P.search)}”` : ''}${reset}`;
+  $('plays').innerHTML = `<colgroup>${COLUMNS.map(([k], i) => `<col data-col="${k}" ${i > 1 ? 'class="wide"' : ''} style="width: ${width[k]}%">`).join('')}</colgroup>
+    <thead><tr>${COLUMNS.map(([k, label], i) => `<th ${i > 1 ? 'class="wide"' : ''}${P.sort === k ? ` aria-sort="${P.dir === 'asc' ? 'ascending' : 'descending'}"` : ''}><button type="button" data-sort="${k}">${label}${P.sort === k ? (P.dir === 'asc' ? ' ▲' : ' ▼') : ''}</button>${i < 3 ? `<span class="grip" data-grip="${i}"></span>` : ''}</th>`).join('')}</tr></thead>
+    <tbody>${data.rows.map(r => { const at = new Date(r.listened_at); return `<tr><td class="soft num">${shortDate(at)}<span class="wide">, </span><span class="time">${timeOfDay(at).toLowerCase()}</span></td><td title="${esc(r.track_name)}">${trackLink(r.artist_name, r.track_name)}<span class="phone cut">${esc(r.artist_name)}</span></td>
+      <td class="wide">${artistBtn(r.artist_name)}</td><td class="wide soft" title="${esc(r.album_name)}">${esc(r.album_name)}</td></tr>`; }).join('') || '<tr><td colspan="4">No plays match.</td></tr>'}</tbody>`;
+  $('play-range').textContent = data.total ? `${num(P.offset + 1)} to ${num(P.offset + data.rows.length)} of ${num(data.total)}` : '';
+  document.querySelector('[data-page="-1"]').disabled = !P.offset;
+  document.querySelector('[data-page="1"]').disabled = P.offset + data.rows.length >= data.total;
+  document.querySelectorAll('[data-size]').forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.size) === P.size));
+}
+
+// `label` is html, and reads on from "12 plays"
+function openPlays(filter) {
+  P = {...freshPlays(P.size), filter};
+  go({tab: 'Plays'});
+}
+const inRange = () => S.days ? ` in ${rangeWords()}` : '';
+
+function openBucket(el) {
+  const {start, period, heat, by, lifetime} = el.dataset, from = toDate(start), to = bucketNext(from, period);
+  // the first bucket of a range can be cut short, so the range travels too and
+  // the count always matches what was clicked
+  const filter = {start, end: iso(to), days: lifetime === undefined ? S.days : 0};
+  let label = period === 'month' ? `in ${monthYear(from)}` : period === 'week' ? `in the week of ${longDate(from)}` : `on ${longDate(from)}`;
+  if (by) { filter.artist = by; label = `of ${esc(by)} ${label}`; }
+  if (heat !== undefined) {
+    const {name, when, hours} = PARTS[heat];
+    Object.assign(filter, {start: `${start}T05:00`, end: `${filter.end}T05:00`, search: `part:${name}`});
+    label += `, ${when}, ${hours}`;
+  }
+  openPlays({...filter, label});
+}
+
+const VIEWS = {Overview: overview, Artists: artists, Trends: trends, Taste: taste, 'For you': forYou, Compare: compareTab, Plays: playsTab};
+
+// each counts up, so a slow reply can tell that something newer has replaced it
+let showing = 0, opening = 0;
+// `hold` is a control to keep under the pointer when what's above it shrinks
+async function show({slide = false, hold = null} = {}) {
+  const mine = ++showing;
+  for (const b of $('nav').children) b.dataset.tab === S.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
+  $('band').innerHTML = `<a href="${lfm('user', S.user)}" target="_blank" rel="noopener">${esc(S.user)}</a>${S.tab in S.ranges ? `, ${rangeDate(rangeStart())} to ${longDate(today())}` : ''}`;
+  const needs = NEEDS[S.tab] ? NEEDS[S.tab]() : {}, names = Object.keys(needs);
+  const settled = await Promise.allSettled(Object.values(needs));
+  if (mine !== showing) return;  // something newer is on its way
+  const d = {};
+  names.forEach((n, i) => { if (settled[i].status === 'fulfilled') d[n] = settled[i].value; });
+  if (d.recs) S.feedback = d.recs.feedback;
+
+  const view = $('view'), before = new Map(), list = $('artist-list') && $('artist-list').scrollTop;
+  if (slide && !calm()) view.querySelectorAll('[data-row]').forEach(r => before.set(r.dataset.row, r.getBoundingClientRect().top));
+  const held = hold && view.querySelector(hold), heldAt = held && held.getBoundingClientRect().top;
+  view.innerHTML = VIEWS[S.tab](d);
+  if (held && view.querySelector(hold)) scrollBy({top: view.querySelector(hold).getBoundingClientRect().top - heldAt, behavior: 'instant'});
+  // chart rows slide from their old place to their new one
+  // (every place is read before any row moves, so the browser lays out once)
+  if (before.size) [...view.querySelectorAll('[data-row]')].map(r => [r, before.get(r.dataset.row), r.getBoundingClientRect().top]).forEach(([r, old, now]) =>
+    r.animate(old === undefined ? [{opacity: 0}, {opacity: 1}] : [{transform: `translateY(${old - now}px)`}, {transform: 'none'}],
+              {duration: 480, easing: 'cubic-bezier(.3, .1, .2, 1)'}));
+  if (list && $('artist-list')) $('artist-list').scrollTop = list;
+  const heat = view.querySelector('.hs');
+  if (heat) heat.scrollLeft = heat.scrollWidth;  // open on the newest day
+  if (S.tab === 'Plays') loadPlays();
+  if (S.tab === 'For you' && d.played) $('played').innerHTML = d.played.filter(a => verdictOf(a.artist_name) !== 'block').slice(0, 1000).map(a => `<option value="${esc(a.artist_name)}">`).join('');
+}
+
+// the address bar holds user, tab and artist, so back, reload and a shared link
+// all work
+const slug = t => t.toLowerCase().replace(/ /g, '-');
+const address = () => '#/' + [S.user, slug(S.tab), S.tab === 'Artists' && S.artist].filter(Boolean).map(enc).join('/');
+function go({tab = S.tab, artist = S.artist}) {
+  opening++;
+  const moved = tab !== S.tab || artist !== S.artist;
+  Object.assign(S, {tab, artist});
+  if (address() !== location.hash) history.pushState(null, '', address());
+  if (moved && scrollY > 200) scrollTo({top: 0});
+  return show();
+}
+
+function goHome(push) {
+  showing++; opening++; clearTimeout(poll); S.user = S.compare = null;
+  if (push) history.pushState(null, '', location.pathname);
+  document.documentElement.classList.remove('direct');
+  $('home').hidden = false; $('view').hidden = $('nav').hidden = $('load-top').hidden = true;
+  $('band').textContent = 'Personal music charts from your Last.fm history';
+  $('foot').textContent = ''; $('status').textContent = ''; document.title = 'Rotation';
+}
+
+async function openUser(user, {tab = 'Overview', artist = null, push = true} = {}) {
+  opening++;
+  Object.assign(S, {user, tab, artist, artistSearch: '', open: new Set(), compare: null, feedback: [], first: null});
+  P = freshPlays();
+  $('home').hidden = true; $('view').hidden = $('nav').hidden = $('load-top').hidden = false;
+  document.querySelectorAll('.load input').forEach(i => { i.value = user; });
+  document.title = `${user} on Rotation`;
+  if (push && address() !== location.hash) history.pushState(null, '', address());
+  await loadBasics();
+  await show();
+  if (user !== S.user) return;
+  watchSync(user);
+  get('recommendations').catch(() => {});  // ready for when For you or Artists asks
+}
+async function loadBasics() {
+  let life;
+  try { life = await allTime('totals'); } catch { return; }
+  S.first = life.first_day && toDate(life.first_day);
+  $('foot').textContent = life.plays ? keep(`Compiled from ${count(life.plays, 'play')} since ${longDate(life.first_day)}. `) : '';
+}
+
+const problem = (status, user) => status === 404 ? `No Last.fm user named “${user}”. Check the spelling.` : 'Couldn\'t load that right now. Try again in a moment.';
+
+async function load(user) {
+  $('status').textContent = `Loading ${user}`;
+  try {
+    // the one request that waits on a sync, for a few seconds at most. a 404
+    // means Last.fm doesn't know the name, and nothing was created.
+    const r = await fetch(`${API}/sync/${enc(user)}`, {method: 'POST'});
+    if (!r.ok) { $('status').textContent = problem(r.status, user); return; }
+    $('status').textContent = '';
+    cache = new Map();
+    await openUser(user.toLowerCase());
+  } catch { $('status').textContent = problem(0, user); }
+}
+
+// opening a saved address reads what is stored. only Load asks Last.fm for more.
+async function route() {
+  const [name, tab, artist] = location.hash.replace(/^#\/?/, '').split('/').map(s => { try { return decodeURIComponent(s); } catch { return ''; } });
+  if (!name) return goHome(false);
+  const user = name.toLowerCase(), at = {tab: TABS.find(t => slug(t) === tab) || 'Overview', artist: artist || null};
+  const mine = ++opening;
+  if (user === S.user) { Object.assign(S, at); return show(); }
+  // asking for the totals also says whether there is anyone to show. until then
+  // the page on screen keeps working, and whatever is opened next wins.
+  cache = new Map();
+  let status = 200;
+  try { await allTime('totals', user); } catch (e) { status = Number(e.message); }
+  if (mine !== opening) return;
+  if (status === 200) return openUser(user, {...at, push: false});
+  goHome(false); $('status').textContent = status === 404 ? `${name} hasn't been loaded yet. Enter the name to load it.` : problem(status, name);
+}
+
+// while a pull runs, report it and redraw at each stage: plays landed, then
+// genres and song lengths
+let poll = 0;
+async function watchSync(user, stage = null) {
+  clearTimeout(poll);
+  let s;
+  try { s = await fetch(`${API}/sync/${enc(user)}/status`).then(r => r.ok ? r.json() : null); } catch { s = null; }
+  if (user !== S.user) return;
+  if (s) {
+    const now = s.syncing ? s.phase || 'pulling' : 'done';
+    if (stage && now !== stage) { cache = new Map(); await loadBasics(); if (user !== S.user) return; show(); }
+    stage = now;
+    $('status').textContent = now === 'pulling' ? `Getting your history from Last.fm. ${count(s.scrobbles, 'play')} so far.`
+      : now === 'enriching' ? 'Almost there. Adding genres and song lengths.'
+      : s.last_synced_at ? '' : 'The last update didn\'t finish. This is what loaded, and it will keep trying.';
+    if (now === 'done') return;
+  }
+  poll = setTimeout(() => watchSync(user, stage), 2500);
 }
 
 async function openGenre(tag) {
-  if (!currentUser) return;
-  $('modal-body').innerHTML = `<h3>${esc(tag)}</h3><p class="plays">loading…</p>`;
-  $('modal').hidden = false;
-  let rows;
-  try { rows = await get(currentUser, 'genre', `tag=${enc(tag)}`); }
-  catch { rows = []; }
-  const list = rows.length
-    ? `<h4>Most played in this genre</h4><ol>${rows.slice(0, 40).map(r =>
-        `<li>${trackLink(r.artist_name, r.track_name)} <span class="sub">${esc(r.artist_name)} · ${r.plays}</span></li>`).join('')}</ol>`
-    : '<p class="plays">no tracks in this genre yet</p>';
-  $('modal-body').innerHTML = `<h3>${esc(tag)}</h3><p class="plays">a genre in this library</p>${list}`;
+  const user = S.user, body = rows => `<h2 id="dialog-title">${esc(tag)}</h2>${rows}`;
+  $('dialog-body').innerHTML = body(empty('Loading'));
+  $('dialog').showModal();
+  let rows = null;
+  try { rows = await get('genre', {tag}); } catch { /* shown below */ }
+  if (user !== S.user) return;
+  $('dialog-body').innerHTML = body(!rows ? failed : !rows.length ? empty('No songs in this genre yet.')
+    : `<p class="sub">Your most played songs in this genre, all time.</p><div class="chart plain">${songRows(rows.slice(0, 40).map(r => ({...r, by: r.artist_name})))}</div>`);
 }
 
-function gotoMostPlayed({kind, artist, name, days}) {
-  const item = {artist, days: Number(days)};
-  if (kind !== 'artist') item[kind] = name;
-  const period = RANGES.find(r => r.days === item.days).label;
-  gotoScrobbles({
-    item,
-    label: `${kind === 'artist' ? artist : `${name} by ${artist}`} · ${period}`,
-  });
+// light to dark
+const COLORS = ['Pink', 'Blue', 'Bombay', 'Cowboy', 'White', 'Cairo', 'Night', 'Seaside', 'Motel'];
+$('dot').addEventListener('click', () => {
+  const next = COLORS[(COLORS.indexOf(document.documentElement.dataset.color) + 1) % COLORS.length];
+  document.documentElement.dataset.color = next;
+  try { localStorage.setItem('color', next); } catch { /* private window */ }
+});
+
+// plays the dot's animation on someone's 1st, 5th and 10th tab click, then never
+// again in that browser
+let tabClicks = 0;
+try { tabClicks = Number(localStorage.getItem('tab-clicks')); } catch { /* private window */ }
+function hint() {
+  if (tabClicks >= 10) return;
+  tabClicks++;
+  try { localStorage.setItem('tab-clicks', tabClicks); } catch { /* private window */ }
+  if (![1, 5, 10].includes(tabClicks)) return;
+  const letter = $('dot').parentElement;
+  letter.classList.add('hint');
+  setTimeout(() => letter.classList.remove('hint'), 1300);
 }
 
-function gotoBucket(start, p) {
-  gotoScrobbles({
-    start, end: bucketEnd(start, p),
-    // the label is set here because the picker it came from can change before
-    // the filter bar is next drawn
-    label: p === 'month' ? fmtBucket(start, p) : `Week of ${fmtBucket(start, p)}`,
-  });
-}
+document.addEventListener('click', e => {
+  if (e.target.closest('.home-link')) { e.preventDefault(); return goHome(true); }
+  if (e.target === $('dialog') || e.target.closest('[data-close]')) return $('dialog').close();
+  const el = e.target.closest('button, rect'), z = el && el.dataset;
+  if (!el || el.disabled || !S.user) return;
+  const inDialog = $('dialog').open;
+  if (z.kind || z.artist !== undefined) $('dialog').close();
 
-function gotoScrobbles(filters) {
-  switchTab('scrobbles');
-  setScrobbleFilter(filters);
-  window.scrollTo({top: 0, behavior: 'smooth'});
-}
+  if (z.tab) { if (z.tab !== S.tab) hint(); if (z.tab === 'Plays') { P.filter = null; P.offset = 0; } return go({tab: z.tab}); }
+  if (z.days !== undefined) { S.days = Number(z.days); return show({slide: true}); }
+  if (z.start) return openBucket(el);
+  if (z.kind) return openPlays({artist: z.by, [z.kind]: z.name, days: inDialog ? 0 : S.days, label: `of ${title(z.name)} by ${esc(z.by)}${inDialog ? '' : inRange()}`});
+  // from a dated chart the dates come along. from anywhere else, all time, so
+  // an old favorite never opens on an empty page
+  if (z.artist !== undefined || 'allArtists' in z) {
+    if (S.tab !== 'Artists') S.ranges.Artists = ['Overview', 'Taste'].includes(S.tab) ? S.days : 0;
+    return go({tab: 'Artists', artist: z.artist === undefined ? S.artist : z.artist});
+  }
+  if (z.genre) return openGenre(z.genre);
+  if (z.weekday) return openPlays({search: `day:${z.weekday.toLowerCase()} part:${z.part}`, days: S.days, label: `on ${z.weekday} ${z.part}s${inRange()}`});
+  if ('allPlays' in z) return openPlays(S.days ? {days: S.days, label: `in ${rangeWords()}`} : null);
+  if (z.toggle) {
+    if (!S.open.delete(z.toggle)) { S.open.add(z.toggle); return show(); }
+    return show({hold: `[data-toggle="${z.toggle}"]`});
+  }
+  if (z.measure) { S.measure = z.measure; return show(); }
+  if (z.period) { S.period = z.period; return show(); }
 
-function setScrobbleFilter({search = '', start = null, end = null, item = null, label = ''} = {}) {
-  Object.assign(hist, {search, start, end, item, label, offset: 0});
-  $('scrob-search').value = search;
-  updateScrobFilter(); loadScrobbles();
-}
+  if ('tips' in z) { tipsOpen = !tipsOpen; $('tips').hidden = !tipsOpen; return el.setAttribute('aria-expanded', tipsOpen); }
+  if (z.try) { P = {...freshPlays(P.size), search: z.try}; return show(); }
+  if ('reset' in z) { P = freshPlays(P.size); return show(); }
+  if (z.sort) {
+    if (P.sort === z.sort) P.dir = P.dir === 'asc' ? 'desc' : 'asc';
+    else { P.sort = z.sort; P.dir = z.sort === 'listened_at' ? 'desc' : 'asc'; }
+    P.offset = 0; return loadPlays();
+  }
+  if (z.page) { P.offset = Math.max(0, P.offset + z.page * P.size); $('play-count').scrollIntoView({block: 'nearest'}); return loadPlays(); }
+  if (z.size) { P.size = Number(z.size); P.offset = 0; return loadPlays(); }
 
-function updateScrobFilter() {
-  const f = $('scrob-filter');
-  let label = '';
-  if (hist.start || hist.item) label = hist.label;
-  else if (hist.search) label = `Matching “${hist.search}”`;
-  if (label) { f.hidden = false; f.innerHTML = `${esc(label)} <button type="button" id="clear-filter">clear</button>`; }
-  else { f.hidden = true; f.innerHTML = ''; }
-}
-$('scrob-filter').addEventListener('click', e => {
-  if (e.target.id === 'clear-filter') {
-    setScrobbleFilter();
+  if (z.verdict || z.unrate) {
+    el.disabled = true;
+    const artist = z.unrate || el.closest('[data-rate]').dataset.rate;
+    rate(artist, z.unrate || verdictOf(artist) === z.verdict ? null : z.verdict, el);
   }
 });
 
-// scrobble history. column widths live here as percents so they survive sorts
-// and reloads - the thead is rebuilt each load and reads colW. When is narrow
-// (dates are short), the rest sit left of it.
-const HIST_COLS = [['listened_at', 'When'], ['track_name', 'Track'],
-                   ['artist_name', 'Artist'], ['album_name', 'Album']];
-const colW = { listened_at: 18, track_name: 34, artist_name: 28, album_name: 20 };
-const MIN_COL = 8;  // percent floor so a column can't be dragged to nothing
-async function loadScrobbles() {
-  if (!currentUser) return;
-  let qs = `search=${enc(hist.search)}&limit=${hist.pageSize}&offset=${hist.offset}&sort=${hist.sort}&dir=${hist.dir}&tz=${enc(TZ)}`;
-  if (hist.start) qs += `&start=${enc(hist.start)}&end=${enc(hist.end)}`;
-  if (hist.item) qs += '&' + new URLSearchParams(hist.item);
-  let data;
-  try { data = await get(currentUser, 'scrobbles', qs); }
-  catch { $('scrobbles').innerHTML = '<tbody><tr><td class="sub">could not load history</td></tr></tbody>'; return; }
-  const rows = data.rows, total = data.total;
-  const head = '<thead><tr>' + HIST_COLS.map(([k, label], idx) => {
-    const arr = hist.sort === k ? (hist.dir === 'asc' ? ' ↑' : ' ↓') : '';
-    // every column but the last gets a drag handle on its right edge
-    const grip = idx < HIST_COLS.length - 1 ? `<span class="col-resize" data-col="${k}"></span>` : '';
-    return `<th class="sortable" data-key="${k}" style="width:${colW[k]}%">${label}${arr}${grip}</th>`;
-  }).join('') + '</tr></thead>';
-  const body = rows.length ? `<tbody>${rows.map(r => `<tr>
-      <td class="sub">${new Date(r.listened_at).toLocaleString()}</td>
-      <td>${trackLink(r.artist_name, r.track_name)}</td>
-      <td>${artistBtn(r.artist_name)}</td>
-      <td class="sub">${esc(r.album_name)}</td></tr>`).join('')}</tbody>`
-    : '<tbody><tr><td class="sub">no matches</td></tr></tbody>';
-  $('scrobbles').innerHTML = head + body;
-  // real total, so the range is honest and Next knows where the end is. a full
-  // last page used to leave Next enabled onto an empty one.
-  $('scrob-range').textContent = total
-    ? `${(hist.offset + 1).toLocaleString()}-${(hist.offset + rows.length).toLocaleString()} of ${total.toLocaleString()}`
-    : 'no matches';
-  $('prev').disabled = hist.offset === 0;
-  $('next').disabled = hist.offset + rows.length >= total;
+document.addEventListener('submit', e => {
+  e.preventDefault();
+  const f = e.target;
+  if (f.classList.contains('load')) { const user = f.user.value.trim(); if (user) load(user); }
+  else if (f.id === 'play-search') { P = {...P, search: f.q.value.trim(), offset: 0}; loadPlays(); }
+  else if (f.id === 'seed') { const a = f.artist.value.trim(); if (a) rate(a, 'seed'); }
+  else if (f.id === 'compare') compare(f.other.value.trim());
+});
+
+async function compare(other) {
+  if (!other) return;
+  const mine = S.compare = {other, message: `Comparing with ${other}`};
+  show();
+  let done;
+  try {
+    const r = await fetch(`${API}/analytics/${enc(S.user)}/compatibility/${enc(other)}`);
+    done = r.ok ? {other, result: await r.json()} : {other, message: problem(r.status, other)};
+  } catch { done = {other, message: problem(0, other)}; }
+  if (S.compare !== mine) return;  // another comparison or another user since
+  S.compare = done;
+  if (S.tab === 'Compare') show();
 }
 
-// drag a column edge to resize. the dragged column and its right neighbour
-// trade width, so the table stays at 100% and nothing else jumps.
-let resizing = null;
-$('scrobbles').addEventListener('mousedown', e => {
-  const grip = e.target.closest('.col-resize');
+document.addEventListener('input', async e => {
+  if (e.target.id !== 'artist-search') return;
+  S.artistSearch = e.target.value;
+  const list = await ranged('artists');
+  if ($('artist-list')) $('artist-list').innerHTML = artistList(list);
+});
+
+// the line under the heatmap reads out whatever square you're on
+const heatSay = e => {
+  const line = $('heat-say'), cell = e.target.closest && e.target.closest('[data-heat]');
+  if (line && cell) line.textContent = cell.getAttribute('aria-label');
+  else if (line && !line.firstElementChild) line.innerHTML = heatRest;
+};
+document.addEventListener('pointerover', heatSay);
+document.addEventListener('focusin', heatSay);
+
+// drag a column edge. it trades width with its neighbour, so nothing else jumps
+let drag = null;
+document.addEventListener('pointerdown', e => {
+  const grip = e.target.closest('.grip');
   if (!grip) return;
-  e.preventDefault();  // don't start a selection or fall through to the sort
-  const key = grip.dataset.col;
-  const idx = HIST_COLS.findIndex(([k]) => k === key);
-  const nextKey = HIST_COLS[idx + 1][0];
-  const tableW = $('scrobbles').getBoundingClientRect().width;
-  resizing = { key, nextKey, startX: e.clientX, tableW, w0: colW[key], wNext0: colW[nextKey] };
-  document.body.classList.add('col-resizing');
-});
-document.addEventListener('mousemove', e => {
-  if (!resizing) return;
-  const { key, nextKey, startX, tableW, w0, wNext0 } = resizing;
-  let delta = (e.clientX - startX) / tableW * 100;
-  delta = Math.max(delta, MIN_COL - w0);       // this column can't go below the floor
-  delta = Math.min(delta, wNext0 - MIN_COL);   // nor can its neighbour
-  colW[key] = w0 + delta;
-  colW[nextKey] = wNext0 - delta;
-  const th = $('scrobbles').querySelector(`th[data-key="${key}"]`);
-  const thN = $('scrobbles').querySelector(`th[data-key="${nextKey}"]`);
-  if (th) th.style.width = colW[key] + '%';
-  if (thN) thN.style.width = colW[nextKey] + '%';
-});
-document.addEventListener('mouseup', () => {
-  if (!resizing) return;
-  resizing = null;
-  document.body.classList.remove('col-resizing');
-});
-
-$('scrobbles').addEventListener('click', e => {
-  if (e.target.closest('.col-resize')) return;  // a resize grip, not a sort click
-  const th = e.target.closest('th[data-key]'); if (!th) return;
-  const k = th.dataset.key;
-  if (hist.sort === k) hist.dir = hist.dir === 'asc' ? 'desc' : 'asc';
-  else { hist.sort = k; hist.dir = (k === 'listened_at') ? 'desc' : 'asc'; }
-  hist.offset = 0; loadScrobbles();
-});
-$('scrob-form').addEventListener('submit', e => {
   e.preventDefault();
-  setScrobbleFilter({search: $('scrob-search').value.trim()});
+  const i = Number(grip.dataset.grip), a = COLUMNS[i][0], b = COLUMNS[i + 1][0];
+  drag = {a, b, x: e.clientX, table: $('plays').getBoundingClientRect().width, wa: width[a], wb: width[b]};
+  document.body.classList.add('resizing');
 });
-$('prev').addEventListener('click', () => { hist.offset = Math.max(0, hist.offset - hist.pageSize); loadScrobbles(); });
-$('next').addEventListener('click', () => { hist.offset += hist.pageSize; loadScrobbles(); });
+document.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const by = Math.min(Math.max(100 * (e.clientX - drag.x) / drag.table, MIN_WIDTH - drag.wa), drag.wb - MIN_WIDTH);
+  width[drag.a] = drag.wa + by; width[drag.b] = drag.wb - by;
+  for (const k of [drag.a, drag.b]) $('plays').querySelector(`col[data-col="${k}"]`).style.width = width[k] + '%';
+});
+document.addEventListener('pointerup', () => { drag = null; document.body.classList.remove('resizing'); });
 
-// rows per page. 200 is the server clamp (routers/analytics.py) so there's no
-// point offering more. jumping back to offset 0 keeps the range label honest,
-// switching size mid-scroll would land on an arbitrary row.
-function setPageSize(size) {
-  hist.pageSize = size; hist.offset = 0;
-  document.querySelectorAll('.pagesize').forEach(b =>
-    b.setAttribute('aria-pressed', String(Number(b.dataset.size) === size)));
-  loadScrobbles();
-}
-document.querySelector('.pager').addEventListener('click', e => {
-  const b = e.target.closest('.pagesize');
-  if (b) setPageSize(Number(b.dataset.size));
-});
-setPageSize(50);
-
-// compatibility
-$('compat-form').addEventListener('submit', async e => {
-  e.preventDefault();
-  const other = $('other').value.trim();
-  if (!other || !currentUser) return;
-  $('compat').innerHTML = '<span class="sub">comparing… (pulling them in if they\'re new)</span>';
-  let c;
-  try { c = await get(currentUser, `compatibility/${enc(other)}`); }
-  catch (err) {
-    const msg = /404/.test(err.message) ? `No Last.fm user named “${other}”. Check the spelling.`
-      : `could not compare: ${err.message}`;
-    $('compat').innerHTML = `<span class="sub">${esc(msg)}</span>`; return;
-  }
-  // genres need the tag backfill, still running right after a first pull
-  const pending = c.pending
-    ? `<div class="note" style="margin-bottom:16px">Still pulling ${esc(other)}'s history in the background. Artists match now; genres and the score fill in shortly, so compare again in a moment for the full picture.</div>`
-    : '';
-  const crow = (k, v) => `<div class="crow"><span>${k}</span><span class="v">${esc(v)}</span></div>`;
-  const artists = (c.shared_artists || []).slice(0, 10).map(a => crow(artistBtn(a.artist_name), `${a.a_plays} / ${a.b_plays}`)).join('') || emptyMsg('no shared artists');
-  const shared = (c.shared_tags || []).slice(0, 8).map(t => crow(genreBtn(t.tag), `${t.a_pct}% / ${t.b_pct}%`)).join('') || emptyMsg('none');
-  const diverge = (c.divergent_tags || []).slice(0, 8).map(t => crow(genreBtn(t.tag), `${t.a_pct}% / ${t.b_pct}%`)).join('') || emptyMsg('none');
-  $('compat').innerHTML = `${pending}<div class="bignum">${c.score}%</div>
-    <div class="sub" style="margin:8px 0 24px">taste match · counts and genre shares shown as you / ${esc(other)}</div>
-    <div class="cols2">
-      <section class="block"><div class="head"><h3 style="font-size:17px">Shared artists</h3></div>${artists}</section>
-      <section class="block"><div class="head"><h3 style="font-size:17px">Shared genres</h3></div>${shared}</section>
-    </div>
-    <section class="block" style="margin-top:22px"><div class="head"><h3 style="font-size:17px">Where you differ</h3></div>${diverge}</section>`;
-});
+addEventListener('popstate', route);
+$('nav').innerHTML = TABS.map(t => `<button type="button" data-tab="${t}">${t}</button>`).join('');
+document.querySelector('#home .deck').outerHTML = deck(false);
+route();
 </script>
 </body>
 </html>

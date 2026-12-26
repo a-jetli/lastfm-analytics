@@ -53,7 +53,7 @@ def pytest_collection_modifyitems(config, items):
 # truncated. the curation rules are schema, not per-test state.
 _DATA_TABLES = (
     "scrobbles, users, track_durations, artist_tags, artist_top_tracks, "
-    "recommendations"
+    "artist_similars, recommendations"
 )
 
 

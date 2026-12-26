@@ -25,6 +25,7 @@ def lastfm_plays(db_url, conn, monkeypatch):
 
     monkeypatch.setattr(db, "DATABASE_URL", db_url)
     monkeypatch.setattr(lastfm, "getrecents", getrecents)
+    monkeypatch.setattr(lastfm, "get_loved_tracks", lambda *a, **k: [])
     monkeypatch.setattr(sync_service, "_backfill_durations", lambda *a: None)
     monkeypatch.setattr(sync_service, "_backfill_artist_tags", lambda *a: None)
     return plays

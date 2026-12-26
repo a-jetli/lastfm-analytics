@@ -88,6 +88,15 @@ def test_malformed_date_falls_through():
 
 
 def test_date_and_part_combine():
-    f = parse_search("date:2026-07-15 part:evening")
+    f = parse_search("date:2026-07-15 part:night")
     assert f["dates"] == ["2026-07-15"]
-    assert f["parts"] == [3]
+    assert f["parts"] == [2]
+
+
+def test_hour_terms():
+    assert parse_search("hour:9")["hours"] == [9]
+    assert parse_search("hour:21-23")["hours"] == [21, 22, 23]
+    assert parse_search("hour:22-1")["hours"] == [22, 23, 0, 1]
+    for text in ("hour:24", "hour:3-99", "hour:late", "hour:-3"):
+        f = parse_search(text)
+        assert f["hours"] == [] and f["free"] == [text], text
