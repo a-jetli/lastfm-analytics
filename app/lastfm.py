@@ -4,6 +4,8 @@ import os
 import requests
 from dotenv import load_dotenv
 
+from app import demo
+
 load_dotenv()
 BASE_URL = "http://ws.audioscrobbler.com/2.0"
 API_KEY = os.getenv("LASTFM_API_KEY")
@@ -80,6 +82,8 @@ def getrecents(
     """one page of scrobbles as (tracks, total_pages). `since` (unix ts) asks
     only for newer plays, which is what makes the sync incremental. big pages
     are safe: paging follows the totalPages the response reports."""
+    if username == demo.USERNAME:
+        return demo.recent_tracks(page, limit, since)
     data = _call("user.getRecentTracks", "recenttracks", user=username, page=page, limit=limit,
                  **({} if since is None else {"from": since}))
     if data is None:
@@ -142,6 +146,8 @@ def get_artist_top_tracks(artist: str, limit: int = 10) -> list[str]:
 
 def get_loved_tracks(username: str, limit: int = 25) -> list[tuple[str, str]]:
     """a user's latest loved tracks as (artist_name, track_name) pairs."""
+    if username == demo.USERNAME:
+        return demo.loved_tracks(limit)
     data = _call("user.getLovedTracks", "lovedtracks", user=username, limit=limit, page=1)
     if data is None:
         raise LastfmUserNotFound(username)

@@ -14,7 +14,7 @@ import threading
 import time
 from datetime import datetime, timedelta, timezone
 
-from app import db, lastfm, recommender
+from app import db, demo, lastfm, recommender
 from app.queries import recommend as recommend_queries
 from app.queries import sync as sync_queries
 
@@ -178,6 +178,8 @@ def _run_sync(user_id: int, username: str, since: int | None) -> None:
             if not cur.fetchone()[0]:
                 return  # another process already holds it
             _set_phase(user_id, "pulling")
+            if username == demo.USERNAME:
+                _store_demo_facts(cur)
             _paginate(conn, cur, user_id, username, since)
             cur.execute("SELECT pg_advisory_unlock(%s)", (user_id,))
         # enrich the new tracks right away, still on this thread, so /hours and
@@ -216,6 +218,17 @@ def _paginate(conn, cur, user_id: int, username: str, since: int | None) -> None
 
     sync_queries.update_last_synced(cur, user_id, started_at)
     conn.commit()
+
+
+def _store_demo_facts(cur) -> None:
+    """lengths and genres for the made-up listener's songs, so the backfills
+    below find nothing to ask Last.fm about."""
+    for entry in demo.SONGS:
+        artist = entry["artist"]
+        for tag, weight in entry["tags"]:
+            sync_queries.insert_artist_tag(cur, artist, tag, weight)
+        for title, _, length_ms in entry["songs"]:
+            sync_queries.insert_track_duration(cur, artist, title, length_ms)
 
 
 def _store_page(conn, cur, user_id: int, tracks: list) -> None:
